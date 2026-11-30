@@ -6,6 +6,11 @@ whole semester.
 
 ## Unreleased (2026-11-30)
 
+- Add the six exact final acceptance programs as regression tests and verify their
+  expected registers, memory results and timeout behavior.
+- Identify Kareemullah and Umar as the project copyright holders in LICENSE while
+  retaining the existing GPL terms.
+
 - Make .386 / org 100h the primary classroom model, with real 32-bit LOOP, stack,
   CALL/RET, inline DB/DW/DD variables, and both DOS and Irvine-style services.
 - Add six ORG classroom examples and course, safety and repeated-session tests.
