@@ -109,7 +109,7 @@ def _read_string(emu: Emulator, con: Console) -> None:
     text = line.encode(ENCODING, "replace")[:room]
     buffer = emu.register("EDX")
     try:
-        emu.write_memory(buffer, text + b"\x00")
+        emu.write_guest_memory(buffer, text + b"\x00")
     except EmulatorError as error:
         where = emu.mode.format_address(buffer)
         raise ServiceError(f"ReadString: cannot write the buffer at {where}") from error
@@ -205,7 +205,7 @@ def _string(emu: Emulator, address: int, what: str) -> bytes:
 
 def _store(emu: Emulator, address: int, data: bytes, what: str) -> None:
     try:
-        emu.write_memory(address, data)
+        emu.write_guest_memory(address, data)
     except EmulatorError as error:
         where = emu.mode.format_address(address)
         raise ServiceError(f"{what}: cannot write at {where}") from error
@@ -331,8 +331,11 @@ def _buffer_text(emu: Emulator, what: str) -> str:
 
 def _parse_decimal32(emu: Emulator, con: Console) -> None:
     text = _buffer_text(emu, "ParseDecimal32")
-    valid = text.isdigit() and int(text) < (1 << 32)
-    emu.set_register("EAX", int(text) if valid else 0)
+    digits = text.lstrip("0") or "0"
+    valid = text.isascii() and text.isdecimal() and len(digits) <= 10
+    value = int(digits) if valid else 0
+    valid = valid and value < (1 << 32)
+    emu.set_register("EAX", value if valid else 0)
     _set_flags(emu, CF=not valid)
 
 
@@ -484,10 +487,14 @@ def install(emu: Emulator, console: Console) -> None:
             routine(emu, console)
         except InputCancelled:
             raise HookStop from None
-        except ServiceError as error:
+        except (ServiceError, EmulatorError) as error:
             # Point at the call instruction: the byte before the return address.
-            return_address = int.from_bytes(emu.read_memory(emu.register("ESP"), 4), "little")
-            emu.fail(str(error), return_address - 1)
+            try:
+                return_address = int.from_bytes(emu.read_memory(emu.register("ESP"), 4), "little")
+                address = return_address - 1
+            except EmulatorError:
+                pass  # the guest stack itself was unreadable
+            emu.fail(str(error), address)
 
     region = emu.mode.region("library_stubs")
     emu.uc.hook_add(unicorn.UC_HOOK_CODE, on_stub, begin=region.start, end=region.end - 1)

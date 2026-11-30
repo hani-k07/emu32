@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
+from tempfile import NamedTemporaryFile, mkdtemp
 
 from PySide6.QtCore import QByteArray, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
@@ -40,6 +42,7 @@ from emu32.gui.dialogs import (
     NewFileDialog,
     OptionsDialog,
     WelcomeDialog,
+    check_local_path,
     looks_like_intel,
     read_source,
 )
@@ -107,6 +110,7 @@ class Document(CodeEditor):
         self.path = path
         self.intel = intel
         self.title = title
+        self.confirm_save_path = False
 
     def is_blank(self) -> bool:
         return not self.document().isModified() and not self.toPlainText()
@@ -123,6 +127,7 @@ class EditorWindow(QMainWindow):
         fade.reduce_motion = settings.get_bool("reduce_motion", False)
         self.font_size = settings.get_int("font_size", 11)
         self._untitled = 0
+        self._recovery_blocked = False
         self.emulator = None
         self.resize(1100, 680)
 
@@ -394,7 +399,7 @@ class EditorWindow(QMainWindow):
             self.open_file(path)
 
     def open_file(self, path: str | Path) -> Document | None:
-        path = Path(path).resolve()
+        path = Path(path).absolute()
         for doc in self.documents():
             if doc.path == path:
                 self.tabs.setCurrentWidget(doc)
@@ -402,7 +407,7 @@ class EditorWindow(QMainWindow):
         try:
             text, fell_back = read_source(path)
         except OSError as error:
-            QMessageBox.warning(self, "emu32", f"Cannot open {path}:\n{error.strerror}")
+            QMessageBox.warning(self, "emu32", f"Cannot open {path}:\n{error}")
             return None
         doc = self.add_document(text, path, looks_like_intel(text))
         if fell_back:
@@ -420,7 +425,7 @@ class EditorWindow(QMainWindow):
         doc = doc or self.current()
         if doc is None:
             return False
-        if doc.path is None:
+        if doc.path is None or doc.confirm_save_path:
             return self.save_as(doc)
         return self._write(doc, doc.path)
 
@@ -441,6 +446,7 @@ class EditorWindow(QMainWindow):
             QMessageBox.warning(self, "emu32", f"Cannot save {path}:\n{error.strerror}")
             return False
         doc.path = path.resolve()
+        doc.confirm_save_path = False
         doc.document().setModified(False)
         self._update_tab(doc)
         self._remember(doc.path)
@@ -755,14 +761,35 @@ class EditorWindow(QMainWindow):
 
     def autosave(self) -> None:
         """Keep a copy of every changed tab, so work survives a crash or forced close."""
+        if self._recovery_blocked:
+            return
         folder = self.autosave_dir()
-        folder.mkdir(exist_ok=True)
+        try:
+            check_local_path(folder.parent)
+            folder.mkdir(exist_ok=True)
+            check_local_path(folder)
+            self._write_recovery(folder)
+        except OSError as error:
+            self.statusBar().showMessage(f"Cannot autosave: {error}", 5000)
+
+    @staticmethod
+    def _replace_recovery_file(path: Path, text: str) -> None:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as file:
+            temp = Path(file.name)
+            try:
+                file.write(text)
+                file.close()
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
+
+    def _write_recovery(self, folder: Path) -> None:
         entries = []
         for number, doc in enumerate(self.documents()):
             if not doc.document().isModified():
                 continue
             name = f"{number}.asm"
-            (folder / name).write_text(doc.toPlainText(), encoding="utf-8")
+            self._replace_recovery_file(folder / name, doc.toPlainText())
             entries.append(
                 {
                     "file": name,
@@ -772,33 +799,98 @@ class EditorWindow(QMainWindow):
                 }
             )
         for old in folder.glob("*.asm"):
-            if old.name not in {e["file"] for e in entries}:
+            if re.fullmatch(r"[0-9]+\.asm", old.name) and old.name not in {
+                e["file"] for e in entries
+            }:
                 old.unlink()
-        (folder / "index.json").write_text(json.dumps(entries), encoding="utf-8")
+        self._replace_recovery_file(folder / "index.json", json.dumps(entries))
 
     def clear_autosave(self) -> None:
+        if self._recovery_blocked:
+            return
         folder = self.autosave_dir()
-        for item in folder.glob("*"):
-            item.unlink()
+        try:
+            check_local_path(folder)
+            for item in folder.iterdir():
+                if item.name == "index.json" or re.fullmatch(r"[0-9]+\.asm", item.name):
+                    item.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            self.statusBar().showMessage(f"Cannot clear autosave: {error}", 5000)
 
     def restore_autosave(self) -> int:
         """Offer to reopen tabs saved by autosave. Returns how many were restored."""
         index = self.autosave_dir() / "index.json"
         try:
-            entries = json.loads(index.read_text(encoding="utf-8"))
+            entries = json.loads(read_source(index)[0])
+        except FileNotFoundError:
+            return 0
         except (OSError, ValueError):
+            self._archive_recovery(index.parent)
             return 0
-        if not entries or not self.ask_restore(len(entries)):
-            self.clear_autosave()
+        if not isinstance(entries, list):
+            self._archive_recovery(index.parent)
             return 0
+        recovered = []
+        seen = set()
+        total = 0
         for entry in entries:
-            text = (self.autosave_dir() / entry["file"]).read_text(encoding="utf-8")
-            path = Path(entry["path"]) if entry["path"] else None
-            doc = self.add_document(text, path, entry["intel"], title=entry["title"])
+            if not (
+                isinstance(entry, dict)
+                and all(isinstance(entry.get(key), str) for key in ("file", "path", "title"))
+                and isinstance(entry.get("intel"), bool)
+                and re.fullmatch(r"[0-9]+\.asm", entry["file"])
+            ):
+                continue
+            if entry["file"] in seen or len(seen) >= 100:
+                continue
+            seen.add(entry["file"])
+            try:
+                text, _ = read_source(index.parent / entry["file"])
+            except OSError:
+                continue
+            total += len(text)
+            if total > 8 * 1024 * 1024:
+                break
+            path = Path(entry["path"])
+            if (
+                not path.is_absolute()
+                or ".." in path.parts
+                or path.drive.startswith("\\\\")
+                or ":" in path.name
+            ):
+                path = None
+            recovered.append((text, path, entry["intel"], entry["title"]))
+        partial = len(recovered) != len(entries)
+        if partial and not self._archive_recovery(index.parent):
+            return 0
+        if not recovered or not self.ask_restore(len(recovered)):
+            if not partial:
+                self.clear_autosave()
+            return 0
+        for text, path, intel, title in recovered:
+            doc = self.add_document(text, path, intel, title=title)
+            # Recovery can suggest a location, but cannot authorize writes there.
+            doc.confirm_save_path = True
             doc.document().setModified(True)
         self.clear_autosave()
         self.autosave()
-        return len(entries)
+        return len(recovered)
+
+    def _archive_recovery(self, folder: Path) -> bool:
+        """Keep backups that could not be loaded instead of overwriting them on autosave."""
+        try:
+            check_local_path(folder)
+            archive = Path(mkdtemp(prefix="recovery-", dir=folder.parent)) / folder.name
+            folder.replace(archive)
+        except OSError as error:
+            self._recovery_blocked = True
+            self.autosave_timer.stop()
+            self.statusBar().showMessage(f"Cannot preserve old recovery files: {error}")
+            return False
+        self.statusBar().showMessage(f"Some recovery files were preserved in {archive}")
+        return True
 
     def ask_restore(self, count: int) -> bool:
         answer = QMessageBox.question(

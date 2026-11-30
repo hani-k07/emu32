@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from threading import Lock
+
+from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
 from emu32.session import Session
 
@@ -45,6 +47,11 @@ class SessionRunner(QObject):
         super().__init__(parent)
         self.session = session
         self.busy = False
+        self._output_lock = Lock()
+        self._output_dirty = False
+        self._output_timer = QTimer(self)
+        self._output_timer.setInterval(33)
+        self._output_timer.timeout.connect(self._flush_output)
         self._thread = QThread()
         self._worker = _Worker(session)
         self._worker.moveToThread(self._thread)
@@ -52,7 +59,7 @@ class SessionRunner(QObject):
         self._worker.finished.connect(self._on_finished)
         self._worker.stepped.connect(self.stepped)
         # Console callbacks run in the worker thread; signals carry them to the UI thread.
-        session.console.on_output = self.output.emit
+        session.console.on_output = self._mark_output
         session.console.on_wait = self.waiting.emit
         self._thread.start()
 
@@ -61,6 +68,7 @@ class SessionRunner(QObject):
         if self.busy:
             return False
         self.busy = True
+        self._output_timer.start()
         self._request.emit(command, delay_ms / 1000)
         return True
 
@@ -68,11 +76,25 @@ class SessionRunner(QObject):
         self.session.stop()
 
     def shutdown(self) -> None:
+        self._output_timer.stop()
         self.session.stop()
         self._thread.quit()
         self._thread.wait()
 
     @Slot(object)
     def _on_finished(self, outcome: object) -> None:
+        self._output_timer.stop()
+        self._flush_output()
         self.busy = False
         self.finished.emit(outcome)
+
+    def _mark_output(self, _text: str) -> None:
+        with self._output_lock:
+            self._output_dirty = True
+
+    def _flush_output(self) -> None:
+        with self._output_lock:
+            if not self._output_dirty:
+                return
+            self._output_dirty = False
+        self.output.emit(self.session.console.output())

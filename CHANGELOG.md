@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): within one major vers
 programs that assemble and run keep working, so a course can use one version for a
 whole semester.
 
+## Unreleased (2026-11-30)
+
+- Bound assembly-time data allocations and macro expansion, enforce guest service memory
+  ranges and write permissions, and cap debugger output.
+- Explain instruction-budget stops and validate local source and recovery paths.
+- Document the guest execution boundary and configure optimized frozen builds.
+
 ## 0.16.1 (2026-11-24)
 
 - Fixed: the build's self-test still looked for the examples in their old folder, so the

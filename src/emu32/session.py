@@ -287,14 +287,18 @@ class Session:
         if temporary:
             emu.add_breakpoint(return_address)
         try:
-            outcome = self.run()
+            outcome = self._run(exact=True)
+            done = outcome.steps
             # A recursive call returns to the same address from deeper frames first.
             while (
-                outcome.reason is StopReason.BREAKPOINT
+                done < self.max_steps
+                and outcome.reason is StopReason.BREAKPOINT
                 and emu.register(self.mode.instruction_pointer) == return_address
                 and emu.register(self.mode.stack_pointer) < stack
             ):
-                outcome = self.run()
+                outcome = self._run(self.max_steps - done, exact=True)
+                done += outcome.steps
+            outcome = replace(outcome, steps=done)
         finally:
             if temporary:
                 emu.remove_breakpoint(return_address)
@@ -312,12 +316,12 @@ class Session:
         self._publish()
         return outcome
 
-    def _run(self) -> Outcome:
+    def _run(self, max_steps: int | None = None, *, exact: bool = False) -> Outcome:
         """Run until a breakpoint, the end, an error, Stop or the step limit. Clears the
         step-back history, which covers single steps only."""
         self._require()
         self.history.clear()
-        return self._outcome(self.emulator.run())
+        return self._outcome(self.emulator.run(max_steps, exact=exact))
 
     def run_with_delay(self, delay: float, on_step: Callable[[Outcome], None]) -> Outcome:
         """Step delay mode: one instruction per tick, `delay` seconds apart, calling on_step
@@ -335,7 +339,10 @@ class Session:
                 return replace(outcome, steps=done)
             if done >= self.max_steps:
                 return Outcome(
-                    StopReason.LIMIT, done, f"step limit reached ({done:,} instructions)", line
+                    StopReason.LIMIT,
+                    done,
+                    f"program did not terminate: step limit reached ({done:,} instructions)",
+                    line,
                 )
             if emu.register(ip) in emu.breakpoints:
                 return Outcome(StopReason.BREAKPOINT, done, f"breakpoint at line {line}", line)

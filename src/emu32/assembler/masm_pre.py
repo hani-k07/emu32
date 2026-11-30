@@ -12,6 +12,7 @@ keeps the number of the source line it came from, so errors and the listing poin
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 
 from emu32.assembler.cleaner import SourceLine, clean, map_unquoted
@@ -116,6 +117,8 @@ _CONDITIONALS = {
 _CONDITION_WORDS = _CONDITIONALS | {"else" + w for w in _CONDITIONALS} | {"else", "endif"}
 _CONSTANT_LINE = re.compile(rf"^({NAME})\s*(?:=|equ\b)\s*([^<].*)$")
 MAX_REPEATS = 10_000
+MAX_EXPANSION_WORK = 200_000
+MAX_EXPANDED_LINE = 64 * 1024
 
 
 @dataclass
@@ -207,6 +210,7 @@ class _Pre:
             for match in _SIGNED_DECL.finditer(line.text):
                 self.signed.add(match.group(1) or match.group(2))
         self.counter = 0
+        self.expansion_remaining = MAX_EXPANSION_WORK
         self.blocks: list[dict] = []
         self.defining: tuple[str, Macro] | None = None
         self.nesting = 0  # REPT/FOR/WHILE blocks open inside a macro or block being read
@@ -230,6 +234,8 @@ class _Pre:
                 self._line(line.number, line.text, 0)
             except PreError as error:
                 self.errors.append(AsmMessage(error.line or line.number, str(error)))
+                if self.expansion_remaining < 0:
+                    return self.out
         if self.defining:
             name, macro = self.defining
             self.errors.append(AsmMessage(macro.line, f"macro '{name}' has no ENDM"))
@@ -249,6 +255,10 @@ class _Pre:
     # One line
 
     def _line(self, number: int, text: str, depth: int) -> None:
+        if depth:
+            self._spend_expansion(1 + len(text) // 80)
+        if depth > MAX_DEPTH:
+            raise PreError("assembly expansion is nested too deeply")
         words = text.split(" ")
         if self.defining is not None:
             name, macro = self.defining
@@ -322,7 +332,7 @@ class _Pre:
             return text
         return map_unquoted(
             text,
-            lambda part: _WORD.sub(lambda m: self.texts.get(m.group(0), m.group(0)), part),
+            _bounded_substitution(len(text), self.texts, _WORD),
         )
 
     # Macros
@@ -364,6 +374,11 @@ class _Pre:
             del self.conditions[open_conditions:]
 
     # Conditional assembly and repeat blocks
+
+    def _spend_expansion(self, cost: int) -> None:
+        self.expansion_remaining -= cost
+        if self.expansion_remaining < 0:
+            raise PreError("assembly expansion limit reached; check nested macros and repeats")
 
     def _block_ends(self, words: list[str]) -> bool:
         """Track REPT/FOR/WHILE nesting inside a block being read; True at its own ENDM."""
@@ -420,6 +435,7 @@ class _Pre:
         number, depth = block["line"], block["depth"]
 
         def replay(values: dict[str, str]) -> None:
+            self._spend_expansion(1)  # empty repeats also consume work
             for line in body:
                 self._line(number, _fill(line, values) if values else line, depth + 1)
 
@@ -622,22 +638,31 @@ def _constant_truth(left: str, op: str, right: str) -> bool | None:
     return {"==": a == b, "!=": a != b, ">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
 
 
+def _bounded_substitution(size: int, values: dict[str, str], pattern: re.Pattern):
+    def substitute(match: re.Match) -> str:
+        nonlocal size
+        key = match.group(1) if match.lastindex else match.group(0)
+        value = values.get(key, match.group(0))
+        size += len(value) - len(match.group(0))
+        if size > MAX_EXPANDED_LINE:
+            raise PreError("assembly expansion makes a line too long")
+        return value
+
+    return lambda part: pattern.sub(substitute, part)
+
+
 def _fill(line: str, values: dict[str, str]) -> str:
     """Put macro arguments into a body line: whole names outside quotes, and &name& inside."""
 
-    def outside(part: str) -> str:
-        part = _WORD.sub(lambda m: values.get(m.group(0), m.group(0)), part)
-        return part.replace("&", "")
-
-    def inside(quoted: str) -> str:
-        return re.sub(rf"&({NAME})&?", lambda m: values.get(m.group(1), m.group(0)), quoted)
+    outside = _bounded_substitution(len(line), values, _WORD)
+    inside = _bounded_substitution(len(line), values, re.compile(rf"&({NAME})&?"))
 
     out, last = [], 0
     for match in re.finditer(r"'[^']*'|\"[^\"]*\"", line):
-        out.append(outside(line[last : match.start()]))
+        out.append(outside(line[last : match.start()]).replace("&", ""))
         out.append(inside(match.group(0)))
         last = match.end()
-    out.append(outside(line[last:]))
+    out.append(outside(line[last:]).replace("&", ""))
     return "".join(out)
 
 
@@ -654,17 +679,16 @@ def _anonymous_labels(lines: list[SourceLine], errors: list[AsmMessage]) -> list
         text = line.text
         if index in names:
             text = names[index] + ":" + text[3:]
-        before = [m for m in marks if m <= index]
-        after = [m for m in marks if m > index]
+        split = bisect_right(marks, index)
 
-        def replace(match: re.Match, before=before, after=after, number=line.number) -> str:
-            pool = after[:1] if match.group(0) == "@f" else before[-1:]
-            if not pool:
+        def replace(match: re.Match, split=split, number=line.number) -> str:
+            target = split if match.group(0) == "@f" else split - 1
+            if not 0 <= target < len(marks):
                 errors.append(
                     AsmMessage(number, f"{match.group(0).upper()} has no @@: label to go to")
                 )
                 return match.group(0)
-            return names[pool[0]]
+            return names[marks[target]]
 
         text = map_unquoted(
             text, lambda part: re.sub(r"(?<![\w@?$])@[fb](?![\w@?$])", replace, part)

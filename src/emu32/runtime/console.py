@@ -13,6 +13,8 @@ from emu32.runtime.screen import TextScreen
 
 # DOS-era code page, so programs that print box-drawing bytes show what students expect.
 ENCODING = "cp437"
+MAX_OUTPUT_CHARS = 256 * 1024
+OUTPUT_TRUNCATED = "\n[output limit reached]\n"
 
 
 class InputCancelled(Exception):  # noqa: N818 - control signal
@@ -22,6 +24,7 @@ class InputCancelled(Exception):  # noqa: N818 - control signal
 class Console:
     def __init__(self) -> None:
         self._output: list[str] = []  # the plain log (Output tab, tests)
+        self._output_length = 0
         self.screen = TextScreen()  # the 80 x 25 screen
         self._input = ""
         self._cancelled = False
@@ -36,13 +39,7 @@ class Console:
     def write(self, text: str) -> None:
         if text:
             self.screen.teletype(text)
-        # In the log, carriage returns only matter with a line feed after them; dropped.
-        text = text.replace("\r", "")
-        if not text:
-            return
-        self._output.append(text)
-        if self.on_output:
-            self.on_output(text)
+        self.log(text)
 
     def write_bytes(self, data: bytes) -> None:
         self.write(data.decode(ENCODING))
@@ -50,17 +47,28 @@ class Console:
     def log(self, text: str) -> None:
         """Text for the log only, when a service placed it on the screen itself."""
         text = text.replace("\r", "")
-        if text:
+        if not text:
+            return
+        with self._cond:
+            remaining = MAX_OUTPUT_CHARS - self._output_length
+            if remaining < 0:
+                return
+            if len(text) > remaining:
+                text = text[:remaining] + OUTPUT_TRUNCATED
             self._output.append(text)
-            if self.on_output:
-                self.on_output(text)
+            self._output_length += len(text)
+        if self.on_output:
+            self.on_output(text)
 
     def output(self) -> str:
-        return "".join(self._output)
+        with self._cond:
+            return "".join(self._output)
 
     def clear_output(self) -> None:
         """Clear the screen (Clrscr). Typed input that is not read yet stays."""
-        self._output.clear()
+        with self._cond:
+            self._output.clear()
+            self._output_length = 0
         self.screen.clear()
         if self.on_output:
             self.on_output("")
@@ -79,15 +87,19 @@ class Console:
             return char
 
     def length(self) -> int:
-        return sum(len(part) for part in self._output)
+        return self._output_length
 
     def truncate(self, length: int) -> None:
         """Drop output past `length` characters (used by step back)."""
-        self._output = [self.output()[:length]] if length else []
+        with self._cond:
+            text = self.output()[:length]
+            self._output = [text] if text else []
+            self._output_length = len(text)
 
     def clear(self) -> None:
         with self._cond:
             self._output.clear()
+            self._output_length = 0
             self.screen = TextScreen()
             self._input = ""
             self._cancelled = False

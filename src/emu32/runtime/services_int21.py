@@ -103,7 +103,7 @@ def _buffered_input(emu: Emulator, console: Console, address: int) -> None:
     data = line.encode(ENCODING, errors="replace")[: size - 1]
     console.write(data.decode(ENCODING))  # DOS echoes the characters; Enter gives only CR
     try:
-        emu.write_memory(address + 1, bytes([len(data)]) + data + bytes([CR]))
+        emu.write_guest_memory(address + 1, bytes([len(data)]) + data + bytes([CR]))
     except EmulatorError:
         raise ServiceError("int 21h/0Ah: the buffer does not fit in memory") from None
 

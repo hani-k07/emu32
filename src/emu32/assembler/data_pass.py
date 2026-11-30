@@ -45,6 +45,10 @@ class DataBuilder:
             self.emit(line, bytes(blob))
             self.cursor += len(blob)
 
+    def check_size(self, size: int) -> None:
+        if len(self.data) + size > self.limit:
+            raise AsmError(f"the data section is larger than {self.limit} bytes")
+
     def define(self, line: int, name: str | None, directive: str, operands: str) -> None:
         start = self.here
         blob = bytearray()
@@ -53,6 +57,7 @@ class DataBuilder:
             count = evaluate(operands, self.scope, start)
             if count < 0:
                 raise AsmError(f"cannot reserve {count} items")
+            self.check_size(size * count)
             blob += bytes(size * count)
         else:
             size = DATA_SIZES[directive]
@@ -61,8 +66,7 @@ class DataBuilder:
                 raise AsmError("missing value; use ? for an uninitialized value")
             floating = directive in FLOATS
             count = sum(self._item(item, size, blob, start, floating) for item in items)
-        if len(self.data) + len(blob) > self.limit:
-            raise AsmError(f"the data section is larger than {self.limit} bytes")
+        self.check_size(len(blob))
         self.data += blob
         self.spans[line] = (start, len(blob))
         self._placed(line, blob)
@@ -75,8 +79,7 @@ class DataBuilder:
     ) -> None:
         """Bytes built elsewhere (a STRUCT variable, ALIGN padding)."""
         start = self.here
-        if len(self.data) + len(blob) > self.limit:
-            raise AsmError(f"the data section is larger than {self.limit} bytes")
+        self.check_size(len(blob))
         self.data += blob
         if line:
             self.spans[line] = (start, len(blob))
@@ -85,25 +88,31 @@ class DataBuilder:
             self.scope.symbols[name] = Symbol(name, start, size, count, False, kind)
 
     def _item(
-        self, item: str, size: int, out: bytearray, start: int, floating: bool = False
+        self, item: str, size: int, out: bytearray, start: int, floating: bool, depth: int = 0
     ) -> int:
         """Append one initializer to out and return how many elements it holds."""
         dup = _DUP_RE.fullmatch(item)
         if dup:
+            if depth >= 32:
+                raise AsmError("DUP initializers are nested too deeply")
             times = evaluate(dup.group(1), self.scope, start + len(out))
             if times < 0:
                 raise AsmError(f"DUP count {times} is negative")
             inner = bytearray()
             elements = sum(
-                self._item(part, size, inner, start, floating)
+                self._item(part, size, inner, start, floating, depth + 1)
                 for part in split_operands(dup.group(2))
             )
-            out += inner * times
+            self.check_size(len(out) + len(inner) * times)
+            if inner:
+                out += inner * times
             return elements * times
         if item == "?":
+            self.check_size(len(out) + size)
             out += bytes(size)
             return 1
         if floating:
+            self.check_size(len(out) + size)
             out += pack_real(self._real(item, start + len(out)), size)
             return 1
         if size == 1 and len(item) >= 2 and item[0] == item[-1] and item[0] in "'\"":
@@ -115,6 +124,7 @@ class DataBuilder:
                 )
             if not text.isascii():
                 raise AsmError("strings may contain ASCII characters only")
+            self.check_size(len(out) + len(text))
             out += text.encode("ascii")
             return len(text)
         if re.fullmatch(r"-?[0-9]+\.[0-9]*(?:e[+-]?[0-9]+)?", item):
@@ -123,6 +133,7 @@ class DataBuilder:
         bits = size * 8
         if not -(1 << (bits - 1)) <= value < (1 << bits):
             raise AsmError(f"value {value} does not fit in a {SIZE_NAMES[size]}")
+        self.check_size(len(out) + size)
         out += (value & ((1 << bits) - 1)).to_bytes(size, "little")
         return 1
 

@@ -39,6 +39,14 @@ class TextScreen:
         with self._lock:
             return self._state()
 
+    def live_state(self) -> tuple[int, tuple] | None:
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            return self.version, self._state()
+        finally:
+            self._lock.release()
+
     def _state(self) -> tuple:
         return (tuple(self.cells), self.row, self.column, self.attribute)
 
@@ -94,7 +102,7 @@ class TextScreen:
         if self.row < ROWS - 1:
             self.row += 1
         else:
-            self._scroll_up(1, 0, 0, ROWS - 1, COLUMNS - 1, DEFAULT_ATTRIBUTE)
+            self.cells[:] = self.cells[COLUMNS:] + [BLANK] * COLUMNS
 
     # int 10h services
 
