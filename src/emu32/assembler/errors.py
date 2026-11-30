@@ -7,9 +7,13 @@ from dataclasses import dataclass
 class AsmMessage:
     line: int
     text: str
+    column: int | None = None
 
     def __str__(self) -> str:
-        return f"line {self.line}: {self.text}"
+        where = f"line {self.line}"
+        if self.column is not None:
+            where += f", column {self.column}"
+        return f"{where}: {self.text}"
 
 
 class AsmError(Exception):

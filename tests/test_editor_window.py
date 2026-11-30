@@ -139,6 +139,13 @@ def test_clean_close_removes_autosave(window):
     assert not list(window.autosave_dir().glob("*"))
 
 
+def test_compile_jumps_to_the_open_quote(window):
+    doc = window.add_document(".data\n  message db 'unfinished\n.code\nret")
+    assert window.compile() is None
+    assert doc.current_line() == 2 and doc.textCursor().positionInBlock() == 13
+    assert "column 14" in window.messages.item(0).text()
+
+
 @pytest.mark.parametrize(("key", "intel"), list(TEMPLATES))
 def test_every_template_assembles(key, intel):
     # The dialog turns Intel syntax off for COM and EXE programs.
@@ -152,7 +159,7 @@ def test_new_file_dialog_defaults_to_com(qtbot):
     dialog = NewFileDialog()
     qtbot.addWidget(dialog)
     assert dialog.template_key() == "com"
-    assert dialog.source().lstrip().startswith("; emu32 COM program")
+    assert dialog.source().lstrip().startswith("; Forge32 COM program")
     assert not dialog.intel.isEnabled()
 
 

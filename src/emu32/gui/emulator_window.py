@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from emu32 import PRODUCT_NAME
 from emu32.assembler import AssemblyError
 from emu32.emulator import StopReason
 from emu32.emulator.core import FPU_STATUS
@@ -80,7 +81,7 @@ def scale_fonts(root: QWidget, factor: float) -> None:
 class EmulatorWindow(QMainWindow):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent, Qt.Window)
-        self.setWindowTitle("emu32 emulator")
+        self.setWindowTitle(f"{PRODUCT_NAME} emulator")
         self.resize(1200, 720)
         self.session = Session()
         self.runner = SessionRunner(self.session, self)
@@ -103,6 +104,10 @@ class EmulatorWindow(QMainWindow):
         self.refresh_timer = QTimer(self)
         self.refresh_timer.timeout.connect(self._live_refresh)
         self._set_busy(False)
+        self.ip_label = QLabel()
+        self.ip_label.setFont(fixed_font())
+        self.ip_label.setToolTip("Address of the next instruction")
+        self.statusBar().addPermanentWidget(self.ip_label)
         self.statusBar().showMessage("Load a program, or press Emulate in the editor")
         geometry = settings.settings().value("emulator_geometry")
         if isinstance(geometry, QByteArray):
@@ -208,7 +213,7 @@ class EmulatorWindow(QMainWindow):
             "cpu": self._action("&CPU structure", self.show_cpu, "Ctrl+Shift+C"),
             "zoom_in": self._action("Zoom &in", lambda: self.zoom(0.1), "Ctrl++"),
             "zoom_out": self._action("Zoom &out", lambda: self.zoom(-0.1), "Ctrl+-"),
-            "about": self._action("&About emu32", lambda: AboutDialog(self).exec()),
+            "about": self._action(f"&About {PRODUCT_NAME}", lambda: AboutDialog(self).exec()),
             "calculator": self._action("&Calculator", lambda: show_tool(self, "calculator")),
             "converter": self._action("C&onverter", lambda: show_tool(self, "converter")),
             "ascii": self._action("&ASCII table", lambda: show_tool(self, "ascii")),
@@ -394,7 +399,7 @@ class EmulatorWindow(QMainWindow):
             if line not in self.session.breakpoint_lines:
                 self.session.toggle_breakpoint(line)
         self.title = title or "program"
-        self.setWindowTitle(f"{self.title} - emu32 emulator")
+        self.setWindowTitle(f"{self.title} - {PRODUCT_NAME} emulator")
         self.source.set_source(source, self.session.breakpoint_lines)
         self.screen.set_text("")
         self.vars.reset()
@@ -592,6 +597,9 @@ class EmulatorWindow(QMainWindow):
         self.screen.show_screen(self.session.console.screen)  # it has its own lock
         registers, steps = self.session.live
         self.registers.refresh(registers, self.before_registers)
+        ip = self.mode.instruction_pointer
+        if ip in registers:
+            self.ip_label.setText(f"{ip} {self.mode.format_address(registers[ip])}")
         self.aux.counter.setText(f"Instructions executed: {steps:,}")
         self.statusBar().showMessage(f"Running... {steps:,} instructions")
 
@@ -605,6 +613,7 @@ class EmulatorWindow(QMainWindow):
         session, emu = self.session, self.session.emulator
         registers, flags = emu.registers(), emu.flags()
         eip = registers[self.mode.instruction_pointer]
+        self.ip_label.setText(f"{self.mode.instruction_pointer} {self.mode.format_address(eip)}")
         self.registers.refresh(registers, self.before_registers)
         self.flags.refresh(flags, self.before_flags)
         if self.docks["FPU"].isVisible():

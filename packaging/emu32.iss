@@ -16,15 +16,15 @@
 [Setup]
 ; The AppId identifies the program for upgrades and uninstall. Never change it.
 AppId={{0D57C075-BD4A-4192-9B8C-48CF7BF43154}
-AppName=emu32
+AppName=Forge32
 AppVersion={#AppVersion}
-AppVerName=emu32 {#AppVersion}
-AppPublisher=hani-k07
+AppVerName=Forge32 {#AppVersion}
+AppPublisher=Kareemullah and Umar
 AppPublisherURL=https://github.com/hani-k07/emu32
 AppSupportURL=https://github.com/hani-k07/emu32/issues
 AppComments=A tool for learning 32-bit x86 assembly
 DefaultDirName={autopf}\emu32
-DefaultGroupName=emu32
+DefaultGroupName=Forge32
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -41,21 +41,25 @@ SetupIconFile=..\build\emu32.ico
 WizardImageFile=..\build\wizard\side100.bmp,..\build\wizard\side150.bmp,..\build\wizard\side200.bmp
 WizardSmallImageFile=..\build\wizard\small100.bmp,..\build\wizard\small150.bmp,..\build\wizard\small200.bmp
 UninstallDisplayIcon={app}\emu32.exe
-UninstallDisplayName=emu32 {#AppVersion}
+UninstallDisplayName=Forge32 {#AppVersion}
 ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "associate"; Description: "Open .asm files with emu32"; GroupDescription: "File types:"; Flags: unchecked
+Name: "associate"; Description: "Open .asm files with Forge32"; GroupDescription: "File types:"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\emu32.lnk"; Check: IsLegacyShortcut('{autoprograms}\emu32.lnk')
+Type: files; Name: "{autodesktop}\emu32.lnk"; Tasks: desktopicon; Check: IsLegacyShortcut('{autodesktop}\emu32.lnk')
+
 [Icons]
-Name: "{autoprograms}\emu32"; Filename: "{app}\emu32.exe"
-Name: "{autodesktop}\emu32"; Filename: "{app}\emu32.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Forge32"; Filename: "{app}\emu32.exe"
+Name: "{autodesktop}\Forge32"; Filename: "{app}\emu32.exe"; Tasks: desktopicon
 
 [Registry]
 ; HKA is the current user's registry for a per-user install, the machine's for all users.
@@ -65,4 +69,23 @@ Root: HKA; Subkey: "Software\Classes\emu32.asm\DefaultIcon"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\emu32.asm\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\emu32.exe"" ""%1"""; Tasks: associate
 
 [Run]
-Filename: "{app}\emu32.exe"; Description: "{cm:LaunchProgram,emu32}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\emu32.exe"; Description: "{cm:LaunchProgram,Forge32}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function IsLegacyShortcut(Path: String): Boolean;
+var
+  Shell, Shortcut: Variant;
+  Target: String;
+begin
+  Result := False;
+  Path := ExpandConstant(Path);
+  if not FileExists(Path) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Shortcut := Shell.CreateShortcut(Path);
+    Target := Shortcut.TargetPath;
+    Result := CompareText(Target, ExpandConstant('{app}\emu32.exe')) = 0;
+  except
+    Log('Could not check the previous shortcut: ' + GetExceptionMessage);
+  end;
+end;

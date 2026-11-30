@@ -1,16 +1,15 @@
-name: Windows release
+name: Forge32 release
 
-# Every push to main that changes packaging builds and tests the release zip (no release is
-# made). A version tag (v1.2.3) does the same and publishes the zip as a GitHub release.
+# Packaging changes build and verify the distributions. A version tag also publishes them.
 on:
   push:
     tags: ["v*"]
-    branches: [main]
+    branches: ['**']
     paths: ["packaging/**", ".github/workflows/release.yml", "src/emu32/__main__.py"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -18,6 +17,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     outputs:
+      version: ${{ steps.version.outputs.version }}
       zip: ${{ steps.zip.outputs.zip }}
       sha256: ${{ steps.zip.outputs.sha256 }}
     steps:
@@ -66,13 +66,20 @@ jobs:
       - name: Install, run and uninstall for the current user
         shell: pwsh
         run: |
+          $app = "$env:LOCALAPPDATA\Programs\emu32"
+          $programs = [Environment]::GetFolderPath('Programs')
+          $legacy = Join-Path $programs 'emu32.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcut = $shell.CreateShortcut($legacy)
+          $shortcut.TargetPath = "$app\emu32.exe"
+          $shortcut.Save()
           $setup = Start-Process build\installer\emu32-setup.exe -Wait -PassThru `
             -ArgumentList '/VERYSILENT','/CURRENTUSER','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log'
           if ($setup.ExitCode -ne 0) { Get-Content install.log; exit 1 }
-          $app = "$env:LOCALAPPDATA\Programs\emu32"
-          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\emu32.lnk"
+          $menu = Join-Path $programs 'Forge32.lnk'
           if (-not (Test-Path "$app\emu32.exe")) { "not installed in $app"; exit 1 }
           if (-not (Test-Path $menu)) { "no Start Menu entry"; exit 1 }
+          if (Test-Path $legacy) { "old Start Menu entry still present"; exit 1 }
           $env:EMU32_HOME = "$env:RUNNER_TEMP\home-installed"
           $run = Start-Process "$app\emu32.exe" -ArgumentList '--self-test' -Wait -PassThru
           if ($run.ExitCode -ne 0) { Get-Content "$env:EMU32_HOME\emu32.log"; exit 1 }
@@ -91,7 +98,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $name = "emu32-$version-windows"
+          $name = "Forge32-$version-windows"
           $stage = "build\stage"
           New-Item -ItemType Directory $stage | Out-Null
           Copy-Item build\installer\emu32-setup.exe $stage
@@ -118,25 +125,45 @@ jobs:
           path: ${{ steps.zip.outputs.zip }}
           retention-days: 14
 
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+  linux:
+    outputs:
+      archive: ${{ steps.archive.outputs.name }}
+    runs-on: ubuntu-24.04
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install build dependencies
         run: |
-          version="${{ steps.version.outputs.version }}"
-          cat > notes.md <<EOF
-          Download **${{ steps.zip.outputs.zip }}**, unzip it and run \`emu32-setup.exe\`. To run without installing (for example on a lab PC or from a USB stick), use the \`portable\` folder in the same zip and run \`portable\emu32.exe\`. The "Source code" archives are added by GitHub to every release; students do not need them.
+          sudo apt-get update
+          sudo apt-get install -y -o Acquire::Retries=5 binutils libegl1 libgl1 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
+          python -m pip install . pyinstaller
+      - name: Build and verify the archive
+        id: archive
+        env:
+          EMU32_HOME: ${{ runner.temp }}/forge32-home
+        run: |
+          python -m PyInstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
+          mv build/dist/emu32 build/dist/Forge32
+          cp LICENSE THIRD_PARTY_NOTICES.md packaging/forge32.desktop docs/images/logo.png build/dist/Forge32/
+          mv build/dist/Forge32/logo.png build/dist/Forge32/forge32.png
+          version=$(python -c "from emu32 import __version__; print(__version__)")
+          archive="Forge32-$version-linux-x86_64.tar.gz"
+          tar -C build/dist -czf "$archive" Forge32
+          mkdir -p 'build/verify path'
+          tar -C 'build/verify path' -xzf "$archive"
+          'build/verify path/Forge32/forge32' --self-test || { cat "$EMU32_HOME/emu32.log"; exit 1; }
+          sha256sum "$archive" > "$archive.sha256"
+          echo "name=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.archive.outputs.name }}
+          path: ${{ steps.archive.outputs.name }}*
 
-          SHA-256 of ${{ steps.zip.outputs.zip }}: \`${{ steps.zip.outputs.sha256 }}\`
-
-          Changes: see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/v$version/CHANGELOG.md).
-          EOF
-          gh release create "$GITHUB_REF_NAME" "${{ steps.zip.outputs.zip }}" --title "emu32 $version" --notes-file notes.md
-
-  # The zip as a student gets it, on other Windows machines: downloaded (marked as coming from
-  # the internet), unpacked into a folder with spaces and accented letters, then run portable
-  # and installed. For a tag, the zips come from the published release.
+  # Verify the Windows archive under additional Windows versions before publishing.
   verify:
     needs: windows
     strategy:
@@ -148,27 +175,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.windows.outputs.zip }}
-
-      # Through the GitHub API with the job's token, so this works while the repository is
-      # private as well as public (an anonymous browser link gives 404 for a private repo).
-      - name: Download the published zip from the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $expected = @{ "${{ needs.windows.outputs.zip }}" = "${{ needs.windows.outputs.sha256 }}" }
-          $auth = @{ Authorization = "Bearer $env:GH_TOKEN"; 'X-GitHub-Api-Version' = '2022-11-28' }
-          $release = Invoke-RestMethod -Headers $auth "https://api.github.com/repos/${{ github.repository }}/releases/tags/$env:GITHUB_REF_NAME"
-          foreach ($zip in $expected.Keys) {
-            $asset = $release.assets | Where-Object name -eq $zip
-            if (-not $asset) { "$zip is not attached to release $env:GITHUB_REF_NAME"; exit 1 }
-            Remove-Item $zip
-            Invoke-WebRequest $asset.url -OutFile $zip -Headers ($auth + @{ Accept = 'application/octet-stream' })
-            $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-            if ($hash -ne $expected[$zip]) { "downloaded $zip has a different SHA-256"; exit 1 }
-            "downloaded $zip from the release, SHA-256 matches the release notes"
-          }
 
       - name: Unpack into an unusual folder
         id: unpack
@@ -215,3 +221,43 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path $target); $i++) { Start-Sleep 1 }
           if ($remove.ExitCode -ne 0 -or (Test-Path $target)) { "uninstall left files behind"; exit 1 }
           "install, self-test and uninstall passed on ${{ matrix.os }}"
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_ARCHIVE: ${{ needs.windows.outputs.zip }}
+      WINDOWS_HASH: ${{ needs.windows.outputs.sha256 }}
+      LINUX_ARCHIVE: ${{ needs.linux.outputs.archive }}
+      VERSION: ${{ needs.windows.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.windows.outputs.zip }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.linux.outputs.archive }}
+      - name: Publish both verified distributions
+        run: |
+          echo "$WINDOWS_HASH  $WINDOWS_ARCHIVE" > windows.sha256
+          sha256sum --check windows.sha256
+          sha256sum --check "$LINUX_ARCHIVE.sha256"
+          cat > notes.md <<EOF
+          On Windows, extract **$WINDOWS_ARCHIVE** and run the installer or the executable in the portable folder.
+          On Linux x86-64, extract **$LINUX_ARCHIVE** and run the Forge32 launcher.
+          The Windows SHA-256 is $WINDOWS_HASH. The Linux SHA-256 is attached as a separate file.
+
+          Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$WINDOWS_ARCHIVE" "$LINUX_ARCHIVE" "$LINUX_ARCHIVE.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Forge32 $VERSION" --notes-file notes.md
+          mkdir published
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir published
+          cp windows.sha256 published/
+          cd published
+          sha256sum --check windows.sha256
+          sha256sum --check "$LINUX_ARCHIVE.sha256"

@@ -12,7 +12,7 @@ def forbid_network() -> list[str]:
 
     def refuse(*args, **kwargs):
         attempts.append(repr(args[1:] if args and isinstance(args[0], socket.socket) else args))
-        raise OSError("emu32 works offline; a network connection was attempted")
+        raise OSError("Forge32 works offline; a network connection was attempted")
 
     socket.socket.connect = refuse
     socket.socket.connect_ex = refuse
@@ -26,7 +26,7 @@ def self_test() -> int:
     create both windows offscreen. Exit code 0 means it passed (used by the release build).
     A failure is written to emu32.log in the app-data folder, since a windowed program has
     no console."""
-    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     import faulthandler
     import traceback
 
@@ -44,6 +44,7 @@ def self_test() -> int:
 
         from emu32.gui.editor_window import EditorWindow, examples
         from emu32.gui.emulator_window import EmulatorWindow
+        from emu32.gui.logo import app_icon
         from emu32.session import Session
 
         # One COM and one 32-bit example; the list also proves every folder was packaged.
@@ -65,6 +66,11 @@ def self_test() -> int:
                 write_log(f"self-test: {name} printed {output!r}")
                 return 1
         app = QApplication([])
+        icon = app_icon()
+        if icon.isNull() or icon.pixmap(32, 32).toImage().pixelColor(16, 16).alpha() == 0:
+            write_log("self-test: the application icon did not render")
+            return 1
+        app.setWindowIcon(icon)
         editor, emulator = EditorWindow(), EmulatorWindow()
         ok = emulator.load_source(source) and editor.act["compile"].isEnabled()
         emulator.shutdown()
@@ -90,6 +96,12 @@ def main() -> int:
     if "--self-test" in sys.argv[1:]:
         return self_test()
 
+    from emu32 import PRODUCT_NAME, __version__
+
+    if sys.argv[1:] == ["--version"]:
+        print(f"{PRODUCT_NAME} {__version__}")
+        return 0
+
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
@@ -100,6 +112,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("emu32")
+    app.setApplicationDisplayName(PRODUCT_NAME)
+    app.setDesktopFileName("forge32")
     app.setWindowIcon(app_icon())
     install_excepthook()
     theme.apply(settings.get_str("theme", theme.DEFAULT_THEME))

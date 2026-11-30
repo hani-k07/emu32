@@ -10,6 +10,8 @@ import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 - set by PyInstaller
+is_windows = sys.platform == "win32"
+is_linux = sys.platform.startswith("linux")
 
 # The engines load their DLL from their own package folder, so keep that layout.
 # Unicorn also imports its architecture modules by name at run time.
@@ -33,10 +35,10 @@ exe = EXE(  # noqa: F821
     analysis.scripts,
     [],
     exclude_binaries=True,
-    name="emu32",
-    icon=os.path.join(root, "build", "emu32.ico") if sys.platform == "win32" else None,
+    name="emu32" if is_windows else "forge32",
+    icon=os.path.join(root, "build", "emu32.ico") if is_windows else None,
     debug=False,
-    strip=sys.platform.startswith("linux"),
+    strip=is_linux,
     # EMU32_CONSOLE=1 builds with a console window, to see errors while debugging a build.
     console=os.environ.get("EMU32_CONSOLE") == "1",
     upx=False,
@@ -46,7 +48,7 @@ COLLECT(  # noqa: F821
     analysis.binaries,
     analysis.datas,
     name="emu32",
-    strip=sys.platform.startswith("linux"),
+    strip=is_linux,
     upx=False,
 )
 
@@ -55,7 +57,7 @@ COLLECT(  # noqa: F821
 # launcher is set to match. See docs/decisions.md D45.
 import struct  # noqa: E402
 
-if sys.platform == "win32":
+if is_windows:
     launcher = os.path.join(DISTPATH, "emu32", "emu32.exe")  # noqa: F821
     with open(launcher, "r+b") as file:
         image = bytearray(file.read())

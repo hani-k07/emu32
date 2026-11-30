@@ -1,6 +1,6 @@
 # Coming from Visual Studio
 
-emu32 runs the 32-bit MASM programs written for Visual Studio and the Irvine32
+Forge32 runs the 32-bit MASM programs written for Visual Studio and the Irvine32
 library, without Visual Studio, without a project and without installing MASM.
 Open the `.asm` file, press **F5** (Compile), then **Ctrl+F5** (Emulate).
 
@@ -33,7 +33,7 @@ Open the `.asm` file, press **F5** (Compile), then **Ctrl+F5** (Emulate).
 
 ## The debugger, side by side
 
-| Visual Studio | emu32 |
+| Visual Studio | Forge32 |
 |---|---|
 | Registers window | Registers panel, with 16-bit and 8-bit parts and changed values marked |
 | Memory window | Memory panel; type an address or a variable name |

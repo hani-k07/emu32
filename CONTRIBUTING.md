@@ -1,6 +1,9 @@
-# Contributing to emu32
+# Contributing to Forge32
 
 Thank you for helping. Bug reports, examples, documentation fixes and code are all welcome.
+Forge32 is credited to Kareemullah and Umar. Contributions are submitted under the
+existing [GPL-2.0-or-later terms](LICENSE). Keep copyright notices and third-party
+license notices with the work they cover.
 
 ## Setup
 
@@ -49,7 +52,7 @@ docs or commits.
 
 ## Where things are
 
-See [docs/architecture.md](docs/architecture.md). In short: `assembler/` turns source
+See [ARCHITECTURE.md](ARCHITECTURE.md). In short: `assembler/` turns source
 into bytes, `emulator/` runs them with Unicorn, `runtime/` provides console services,
 `session.py` ties it together, and `gui/` is the Qt interface, which talks only to the
 session.
@@ -70,7 +73,7 @@ libraries.
 
 ## Clean-room rule
 
-emu32 must stay free of other programs' internals. Do not use code, text, icons or
+Forge32 must stay free of other programs' internals. Do not use code, text, icons or
 examples taken from EMU8086 or other emulators, and do not decompile or analyze them.
 Behavior notes written by someone who used another program normally are fine; put them in
 `docs/observations/` as text.

@@ -6,4 +6,5 @@ def test_editor_window_opens(qtbot):
     qtbot.addWidget(window)
     window.show()
     assert window.isVisible()
-    assert window.windowTitle().startswith("emu32")
+    assert window.windowTitle().startswith("Forge32")
+    assert window.creator_label.text() == "Created by UaK"

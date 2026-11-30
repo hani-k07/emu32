@@ -7,6 +7,8 @@ from importlib import resources
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QTextBrowser, QWidget
 
+from emu32 import PRODUCT_NAME
+
 PAGES = {
     "quickstart": "Quick start",
     "syntax": "Syntax reference",
@@ -22,12 +24,11 @@ def page_text(key: str) -> str:
 class HelpWindow(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("emu32 help")
+        self.setWindowTitle(f"{PRODUCT_NAME} help")
         self.pages = QListWidget()
         self.pages.addItems(list(PAGES.values()))
         self.pages.setMaximumWidth(200)
         self.text = QTextBrowser()
-        self.text.setOpenExternalLinks(True)
         layout = QHBoxLayout(self)
         layout.addWidget(self.pages)
         layout.addWidget(self.text, 1)
@@ -41,7 +42,7 @@ class HelpWindow(QWidget):
 
     def _show(self, key: str) -> None:
         self.text.setMarkdown(page_text(key))
-        self.setWindowTitle(f"{PAGES[key]} - emu32 help")
+        self.setWindowTitle(f"{PAGES[key]} - {PRODUCT_NAME} help")
 
 
 def show_help(owner: QWidget, page: str = "quickstart") -> HelpWindow:

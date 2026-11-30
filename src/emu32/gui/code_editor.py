@@ -138,10 +138,12 @@ class CodeEditor(QPlainTextEdit):
     def current_line(self) -> int:
         return self.textCursor().blockNumber() + 1
 
-    def go_to_line(self, line: int, focus: bool = True) -> None:
+    def go_to_line(self, line: int, focus: bool = True, *, column: int | None = None) -> None:
         block = self.document().findBlockByNumber(max(line, 1) - 1)
         if block.isValid():
             cursor = QTextCursor(block)
+            if column is not None:
+                cursor.movePosition(QTextCursor.Right, n=min(column - 1, block.length() - 1))
             self.setTextCursor(cursor)
             self.centerCursor()
             if focus:
