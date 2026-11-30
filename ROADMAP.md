@@ -6,6 +6,7 @@
   containment.
 - Verify packages on additional Linux desktop environments and classroom PC images.
 - Keep 16-bit-only work outside this round.
+- Preserve existing flat and COM/EXE imports while teaching the primary ORG workflow.
 - Obtain maintainer approval before adopting the proposed branding terms or changing
   existing license terms. See [DECISIONS.md](DECISIONS.md).
 - Treat any future change to the source-editor layout as a separate design decision.

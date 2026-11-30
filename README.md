@@ -156,6 +156,9 @@ message db 'Answer: $'
 The Output tab shows `Answer: 42` followed by a newline. Built-in helpers require no
 external include file or library installation.
 
+Existing flat MASM/Irvine and 16-bit COM/EXE files remain openable through compatibility
+modes. New classroom programs use the default .386 / org 100h template.
+
 ## Usage / Debugger Guide
 
 - **Compile** validates and assembles the current tab. Click a diagnostic to reach its
