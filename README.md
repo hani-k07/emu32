@@ -39,8 +39,8 @@ helpers are available inside the same program, with a plain RET at the end.
 ### Windows
 
 Download the Windows ZIP from [GitHub Releases](https://github.com/hani-k07/emu32/releases).
-Extract it, then run the installer. Older releases use the former product name in the
-download filename. The installer and portable executable retain their original filenames.
+Extract it, then run the installer. The installer and portable executable retain their
+original filenames.
 Replace `<version>` with the downloaded version before running these commands.
 
 ```powershell
