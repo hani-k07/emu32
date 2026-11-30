@@ -15,8 +15,8 @@ change variable addresses and conflict with inline declarations. The fixed guest
 and service validation remain in force.
 
 Use the exact requested structure in New, the main guide, and the primary example
-group. Existing import modes are retained pending the owner's answer about the brief's
-conflicting exclusive-syntax and no-regression requirements.
+group. The owner confirmed that older flat MASM/Irvine and 16-bit COM files remain
+openable as compatibility modes, while .386 / org 100h is the default.
 
 The latest brief requests the footer text Created by UaK. Use that text in the light
 editor and regenerate screenshots from the actual application.
