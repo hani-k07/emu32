@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Forge32
+Comment=Learn 32-bit x86 assembly by stepping through programs
+Exec=forge32 %f
+Icon=forge32
+Terminal=false
+Categories=Development;Education;

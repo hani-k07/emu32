@@ -11,7 +11,7 @@ import traceback
 
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from emu32 import __version__
+from emu32 import PRODUCT_NAME, __version__
 from emu32.gui.settings import app_data_dir
 
 
@@ -23,7 +23,7 @@ def write_log(details: str) -> None:
     stamp = datetime.datetime.now().isoformat(timespec="seconds")
     try:
         with log_path().open("a", encoding="utf-8") as log:
-            log.write(f"--- {stamp} emu32 {__version__}\n{details}\n")
+            log.write(f"--- {stamp} {PRODUCT_NAME} {__version__}\n{details}\n")
     except OSError:
         pass  # a failing log must not cause a second error
 
@@ -31,7 +31,7 @@ def write_log(details: str) -> None:
 def show_error(parent: QWidget | None, message: str, details: str = "") -> None:
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Warning)
-    box.setWindowTitle("emu32")
+    box.setWindowTitle(PRODUCT_NAME)
     box.setText(message)
     if details:
         box.setInformativeText(f"Details were saved to {log_path()}")
@@ -45,7 +45,7 @@ def show_error(parent: QWidget | None, message: str, details: str = "") -> None:
 def report_exception(parent: QWidget | None, error: BaseException) -> None:
     details = "".join(traceback.format_exception(type(error), error, error.__traceback__))
     write_log(details)
-    show_error(parent, "Something went wrong inside emu32. Your files are not affected.", details)
+    show_error(parent, f"Something went wrong inside {PRODUCT_NAME}.", details)
 
 
 def install_excepthook() -> None:

@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from emu32 import __version__
+from emu32 import PRODUCT_NAME, __version__
 from emu32.gui.logo import app_icon
 from emu32.gui.panels import fixed_font
 from emu32.gui.templates import TEMPLATES
@@ -38,7 +38,7 @@ from emu32.gui.theme import CHOICES
 from emu32.gui.theme.tokens import TYPE_SCALE
 
 REPOSITORY = "https://github.com/hani-k07/emu32"
-AUTHOR = "hani-k07"
+AUTHOR = "Kareemullah and Umar"
 LICENSE_TEXT = "Free software under the GNU General Public License, version 2 or later."
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 
@@ -48,7 +48,7 @@ class WelcomeDialog(QDialog):
 
     def __init__(self, recent: list[str], show_at_start: bool, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Welcome to emu32")
+        self.setWindowTitle(f"Welcome to {PRODUCT_NAME}")
         self.choice: str | None = None
         grid = QGridLayout()
         for index, (key, label) in enumerate(
@@ -70,10 +70,8 @@ class WelcomeDialog(QDialog):
         self.recent_list.itemActivated.connect(lambda item: self._finish(item.text()))
         self.show_at_start = QCheckBox("Show this window at start")
         self.show_at_start.setChecked(show_at_start)
-        about = QLabel(
-            f'emu32 {__version__}. {LICENSE_TEXT}<br><a href="{REPOSITORY}">{REPOSITORY}</a>'
-        )
-        about.setOpenExternalLinks(True)
+        about = QLabel(f"{PRODUCT_NAME} {__version__}. {LICENSE_TEXT}<br>{REPOSITORY}")
+        about.setTextInteractionFlags(Qt.TextSelectableByMouse)
         about.setWordWrap(True)
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.reject)
@@ -295,11 +293,11 @@ class AboutDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("About emu32")
+        self.setWindowTitle(f"About {PRODUCT_NAME}")
         logo = QLabel()
         logo.setObjectName("logo")
         logo.setPixmap(app_icon().pixmap(72, 72))
-        name = QLabel("emu32")
+        name = QLabel(PRODUCT_NAME)
         font = name.font()
         font.setPointSize(TYPE_SCALE[-1] + 8)
         font.setBold(True)
@@ -333,14 +331,11 @@ class AboutDialog(QDialog):
         notices.setWordWrap(True)
         grid.addWidget(notices, len(component_versions()), 0, 1, 3)
 
-        copyright_ = QLabel(
-            f"Copyright (C) 2026 {AUTHOR}<br>"
-            "emu32 is an independent project, not affiliated with EMU8086."
-        )
+        copyright_ = QLabel(f"Created by {AUTHOR}<br>{PRODUCT_NAME} is an independent project.")
         copyright_.setAlignment(Qt.AlignCenter)
         copyright_.setWordWrap(True)
-        link = QLabel(f'<a href="{REPOSITORY}">{REPOSITORY.removeprefix("https://")}</a>')
-        link.setOpenExternalLinks(True)
+        link = QLabel(REPOSITORY)
+        link.setTextInteractionFlags(Qt.TextSelectableByMouse)
         link.setAlignment(Qt.AlignCenter)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok)
         buttons.accepted.connect(self.accept)

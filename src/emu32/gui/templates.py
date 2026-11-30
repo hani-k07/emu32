@@ -1,6 +1,6 @@
 """Starting points for a new file (spec 9.2, 12.1). COM is the default (D80)."""
 
-COM = """; emu32 COM program
+COM = """; Forge32 COM program
 ; Code starts at offset 100h. End the program with ret.
 
 org 100h
@@ -10,7 +10,7 @@ org 100h
 ret
 """
 
-EXE = """; emu32 EXE program
+EXE = """; Forge32 EXE program
 .model small
 .stack 100h
 

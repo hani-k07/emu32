@@ -49,7 +49,7 @@ _UNSUPPORTED_WORDS = {
     "struc": "structures are supported in MASM style only",
     "ends": "ENDS without a matching STRUCT; segments are not supported",
     "segment": "segments are not supported; use .data and .code",
-    "assume": "ASSUME is not needed: emu32 uses flat 32-bit memory without segments",
+    "assume": "ASSUME is not needed: Forge32 uses flat 32-bit memory without segments",
 }
 _MAKE_LINE_RE = re.compile(r"^#make_(\w+)#$")
 _DOS_MODELS = ("tiny", "small", "compact", "medium", "large", "huge")
@@ -290,7 +290,7 @@ class _Assembler:
             return
         if first in ("extern", "extrn", "externdef"):
             raise AsmError(
-                "EXTERN refers to a procedure in another source file; emu32 assembles one "
+                "EXTERN refers to a procedure in another source file; Forge32 assembles one "
                 "file at a time, so put that procedure in this file"
             )
         if first == "local":
@@ -362,7 +362,7 @@ class _Assembler:
             if not rest.startswith("flat") and not self.mode.is_16bit:
                 self.warnings.append(
                     AsmMessage(
-                        number, f".model {rest} is treated as flat: emu32 runs 32-bit programs"
+                        number, f".model {rest} is treated as flat: Forge32 runs 32-bit programs"
                     )
                 )
         elif word in _HIGH_LEVEL:

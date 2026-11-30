@@ -15,12 +15,11 @@ def test_the_logo_is_drawn_at_every_size(qtbot):
         assert corner.alpha() == 0, size  # rounded corners stay transparent
 
 
-def test_small_sizes_keep_the_brackets_and_triangle_apart(qtbot):
-    # On the middle row of the 16 px icon: bracket, gap, triangle, gap, bracket.
-    image, row = logo_image(16), 8
-    light = [image.pixelColor(x, row).lightness() > 200 for x in range(16)]
-    runs = sum(1 for x in range(16) if light[x] and (x == 0 or not light[x - 1]))
-    assert runs == 3, light
+def test_small_icon_keeps_a_light_anvil_and_a_dark_chip(qtbot):
+    image = logo_image(16)
+    assert image.pixelColor(7, 6).lightness() > 200
+    assert image.pixelColor(6, 5).lightness() < 100
+    assert image.pixelColor(2, 7).alpha() > 0
 
 
 def test_the_ico_file_holds_every_size(qtbot):
@@ -50,17 +49,15 @@ def test_the_about_window_shows_the_logo(qtbot):
 def test_svg_logo_and_banners_are_valid_and_match_the_drawing(qtbot):
     import xml.etree.ElementTree as ET
 
-    from emu32.gui.logo import _shapes, banner_svg, logo_svg
+    from emu32.gui.logo import banner_svg, logo_svg
 
     root = ET.fromstring(logo_svg())
     ns = "{http://www.w3.org/2000/svg}"
-    polylines = root.findall(f".//{ns}polyline")
-    assert len(polylines) == 2 and root.find(f".//{ns}polygon") is not None
-    first = [tuple(float(v) for v in p.split(",")) for p in polylines[0].get("points").split()]
-    assert first == [tuple(map(float, point)) for point in _shapes(False)["brackets"][0]]
+    assert len(root.findall(f"{ns}path")) == 2 and root.find(f"{ns}rect") is not None
+    assert root.find(f"{ns}text") is None
     for name in ("light", "dark"):
         banner = ET.fromstring(banner_svg(name))
-        assert banner.find(f".//{ns}text").text == "emu32"
+        assert banner.find(f".//{ns}text").text == "Forge32"
 
 
 def test_wizard_images_have_inno_setup_sizes(qtbot):

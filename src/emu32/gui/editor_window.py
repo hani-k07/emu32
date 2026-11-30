@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDockWidget,
     QFileDialog,
+    QHBoxLayout,
     QInputDialog,
     QLabel,
     QListWidget,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QSizePolicy,
     QTabBar,
     QTabWidget,
     QToolButton,
@@ -29,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from emu32 import __version__
+from emu32 import PRODUCT_NAME, __version__
 from emu32.assembler import AssemblyError, Program
 from emu32.assembler.cleaner import clean
 from emu32.assembler.encode import detect_model
@@ -235,7 +237,7 @@ class EditorWindow(QMainWindow):
                 "Coming from &Visual Studio", lambda: show_help(self, "visual_studio")
             ),
             "welcome": self._action("&Welcome window", self.show_welcome),
-            "about": self._action("&About emu32", self.show_about, icon_name="about"),
+            "about": self._action(f"&About {PRODUCT_NAME}", self.show_about, icon_name="about"),
         }
         self.act["zoom_in"].setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         intel = QAction("&Intel/NASM syntax", self)
@@ -407,7 +409,7 @@ class EditorWindow(QMainWindow):
         try:
             text, fell_back = read_source(path)
         except OSError as error:
-            QMessageBox.warning(self, "emu32", f"Cannot open {path}:\n{error}")
+            QMessageBox.warning(self, PRODUCT_NAME, f"Cannot open {path}:\n{error}")
             return None
         doc = self.add_document(text, path, looks_like_intel(text))
         if fell_back:
@@ -443,7 +445,7 @@ class EditorWindow(QMainWindow):
         try:
             path.write_text(doc.toPlainText(), encoding="utf-8")
         except OSError as error:
-            QMessageBox.warning(self, "emu32", f"Cannot save {path}:\n{error.strerror}")
+            QMessageBox.warning(self, PRODUCT_NAME, f"Cannot save {path}:\n{error.strerror}")
             return False
         doc.path = path.resolve()
         doc.confirm_save_path = False
@@ -525,7 +527,9 @@ class EditorWindow(QMainWindow):
 
     def _update_title(self) -> None:
         doc = self.current()
-        self.setWindowTitle(f"{doc.display_name()} - emu32" if doc else f"emu32 {__version__}")
+        self.setWindowTitle(
+            f"{doc.display_name()} - {PRODUCT_NAME}" if doc else f"{PRODUCT_NAME} {__version__}"
+        )
 
     def _set_intel(self, value: bool) -> None:
         if self.current():
@@ -535,6 +539,17 @@ class EditorWindow(QMainWindow):
 
     def _build_status_bar(self) -> None:
         """Permanent fields (spec 9.3): model, build status, line and column, file."""
+        holder = QWidget()
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.creator_label = QLabel("Created by UaK")
+        self.creator_label.setObjectName("muted")
+        row.addWidget(self.creator_label)
+        status_message = QLabel()
+        status_message.setTextFormat(Qt.PlainText)
+        status_message.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.statusBar().messageChanged.connect(status_message.setText)
+        row.addWidget(status_message, 1)
         self.model_label = QLabel()
         self.build_label = QLabel("Ready")
         self.position_label = QLabel()
@@ -542,7 +557,8 @@ class EditorWindow(QMainWindow):
         self.model_label.setToolTip("Program model of this file")
         for label in (self.model_label, self.build_label, self.position_label, self.file_label):
             label.setObjectName("muted")
-            self.statusBar().addPermanentWidget(label)
+            row.addWidget(label)
+        self.statusBar().addPermanentWidget(holder, 1)
         self._model_timer = QTimer(self)
         self._model_timer.setSingleShot(True)
         self._model_timer.timeout.connect(self._update_model_label)
@@ -598,6 +614,7 @@ class EditorWindow(QMainWindow):
             for message in error.errors:
                 item = QListWidgetItem(str(message))
                 item.setData(Qt.UserRole, message.line)
+                item.setData(Qt.UserRole + 1, message.column)
                 self.messages.addItem(item)
             doc.set_error_lines({m.line for m in error.errors})
             count = len(error.errors)
@@ -605,7 +622,8 @@ class EditorWindow(QMainWindow):
             self._set_build_status(f"Errors: {count}")
             self.messages_dock.show()
             if error.errors:
-                doc.go_to_line(error.errors[0].line)
+                first = error.errors[0]
+                doc.go_to_line(first.line, column=first.column)
             return None
         doc.set_error_lines(set())
         code_size, data_size = len(program.code), len(program.data)
@@ -636,7 +654,7 @@ class EditorWindow(QMainWindow):
     def _message_clicked(self, item: QListWidgetItem) -> None:
         line = item.data(Qt.UserRole)
         if line and self.current():
-            self.current().go_to_line(int(line))
+            self.current().go_to_line(int(line), column=item.data(Qt.UserRole + 1))
 
     def emulate(self) -> None:
         if self.compile() is not None:
@@ -896,7 +914,7 @@ class EditorWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             "Restore work",
-            f"emu32 did not close normally. Restore {count} unsaved file(s)?",
+            f"{PRODUCT_NAME} did not close normally. Restore {count} unsaved file(s)?",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.Yes,
         )

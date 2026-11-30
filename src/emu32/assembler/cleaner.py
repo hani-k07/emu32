@@ -23,6 +23,12 @@ class SourceLine:
     text: str
 
 
+class _UnclosedQuote(ValueError):
+    def __init__(self, column: int) -> None:
+        super().__init__("a string is missing its closing quote")
+        self.column = column
+
+
 def map_unquoted(text: str, fn: Callable[[str], str]) -> str:
     """Apply fn to the parts of text that are not inside quotes."""
     out, last = [], 0
@@ -36,16 +42,18 @@ def map_unquoted(text: str, fn: Callable[[str], str]) -> str:
 
 def _strip_comment(text: str) -> str:
     quote = None
+    column = 1
     for index, char in enumerate(text):
         if quote:
             if char == quote:
                 quote = None
         elif char in "'\"":
             quote = char
+            column = index + 1
         elif char == ";":
             return text[:index]
     if quote:
-        raise ValueError("a string is missing its closing quote")
+        raise _UnclosedQuote(column)
     return text
 
 
@@ -72,9 +80,11 @@ def clean(source: str) -> tuple[list[SourceLine], list[AsmMessage]]:
                 text = map_unquoted(
                     text, lambda part: re.sub(r"\s+", " ", _convert_numbers(part.lower()))
                 )
-        except ValueError as error:
-            message = str(error) if "closing quote" in str(error) else "invalid numeric literal"
-            errors.append(AsmMessage(number, message))
+        except _UnclosedQuote as error:
+            errors.append(AsmMessage(number, str(error), error.column))
+            continue
+        except ValueError:
+            errors.append(AsmMessage(number, "invalid numeric literal"))
             continue
         if text:
             lines.append(SourceLine(number, text))
