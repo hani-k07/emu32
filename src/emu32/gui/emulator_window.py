@@ -425,8 +425,13 @@ class EmulatorWindow(QMainWindow):
             self.load_file(path)
 
     def load_file(self, path: str | Path) -> bool:
-        text, _ = read_source(path)
-        self.file_path = Path(path)
+        path = Path(path).absolute()
+        try:
+            text, _ = read_source(path)
+        except OSError as error:
+            QMessageBox.warning(self, "Open assembly source", str(error))
+            return False
+        self.file_path = path
         self.source_provider = None
         return self.load_source(text, looks_like_intel(text), title=self.file_path.name)
 
@@ -436,7 +441,11 @@ class EmulatorWindow(QMainWindow):
         if self.source_provider is not None:
             source = self.source_provider()
         elif self.file_path is not None:
-            source = read_source(self.file_path)[0]
+            try:
+                source, _ = read_source(self.file_path)
+            except OSError as error:
+                QMessageBox.warning(self, "Open assembly source", str(error))
+                return
         else:
             source = self.session.source
         if source is None:
@@ -553,11 +562,9 @@ class EmulatorWindow(QMainWindow):
     def _output(self, text: str) -> None:
         """Program output (int 21h or a library routine): show it, and bring the Screen
         window forward if it was closed, floating behind, or tabbed away."""
+        self.screen.set_text(text)
         if text:
-            self.screen.append(text)
             self.show_screen()
-        else:  # Clrscr
-            self.screen.set_text(self.session.console.output())
         self.screen.show_screen(self.session.console.screen)
 
     def session_feed(self, text: str) -> None:

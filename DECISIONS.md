@@ -1,0 +1,42 @@
+# Engineering decisions
+
+Earlier decisions are recorded in the [historical engineering log](docs/decisions.md).
+
+## 2026-11-30 — Bound work at the guest boundary
+
+Keep Unicorn’s fixed memory maps and the Qt worker. Validate guest service read ranges
+before calling the native binding, enforce page write permissions for guest services,
+size data initializers before allocating, and bound
+assembly expansion and the output transcript. Batch screen updates on the UI timer.
+The debugger continues to share a `Session` with the worker. Moving compilation and
+execution to a restricted process would also contain native crashes, but would require
+new debugger transport and platform-specific containment. That design needs approval.
+
+## 2026-11-30 — Validate selected files and recovered drafts
+
+Accept explicitly selected local regular files, including files outside the checkout.
+Reject link and reparse-point paths and cap source reads. Restrict recovery to numbered
+backups in the recovery directory and require the first save to pass through the file
+picker. Preserve incomplete recovery sets beside the active recovery directory. A
+workspace allowlist would block legitimate source files from courses and drives.
+
+## 2026-11-30 — Produce release builds without debug launchers
+
+Use optimized Python bytecode and the release bootloader. Strip ELF symbols when building
+on Linux. Windows uses the vendor release DLLs and excludes separate symbol files. Keep
+the existing Windows CFG compatibility workaround documented in
+[decision D45](docs/decisions.md). Rebuilding the native engines or changing the Windows
+control-flow configuration requires separate compatibility testing.
+
+## 2026-11-30 — Keep GPL-2.0-or-later and propose a separate branding statement
+
+Retain the existing [license](LICENSE). GPLv2 section 6 limits further redistribution
+restrictions, so a mandatory visible credit or logo clause would need a compatibility
+review before any license change. The alternative is a separate statement against
+misrepresentation of official builds, pending the maintainers’ approval.
+[GNU GPL version 2, section 6](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
+
+Proposed wording for review: “Forge32 is created by Kareemullah and Umar. You may share
+and modify the software under GPL-2.0-or-later. Describe modified builds accurately and
+avoid presenting them as official Forge32 releases. The software license governs your
+right to share and modify the software.”

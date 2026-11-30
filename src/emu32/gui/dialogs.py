@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import platform
 import re
+import stat
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -39,6 +40,7 @@ from emu32.gui.theme.tokens import TYPE_SCALE
 REPOSITORY = "https://github.com/hani-k07/emu32"
 AUTHOR = "hani-k07"
 LICENSE_TEXT = "Free software under the GNU General Public License, version 2 or later."
+MAX_SOURCE_BYTES = 2 * 1024 * 1024
 
 
 class WelcomeDialog(QDialog):
@@ -360,10 +362,31 @@ class AboutDialog(QDialog):
         self.resize(480, max(self.sizeHint().height(), layout.totalHeightForWidth(480)))
 
 
+def check_local_path(path: Path) -> int:
+    """Reject links and Windows reparse points on the path to a selected file."""
+    for part in (*reversed(path.parents), path):
+        info = part.lstat()
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise OSError(f"linked paths are not supported: {part}")
+    return info.st_mode
+
+
 def read_source(path: str | Path) -> tuple[str, bool]:
     """Read a source file as UTF-8. Returns (text, fell_back): files that are not valid
     UTF-8 are read as Windows-1252 so old course files still open."""
-    data = Path(path).read_bytes()
+    path = Path(path).absolute()
+    if ".." in path.parts or path.drive.startswith("\\\\") or ":" in path.name:
+        raise OSError("select a local file without parent-directory components")
+    if not stat.S_ISREG(check_local_path(path)):
+        raise OSError(f"not a regular file: {path}")
+    with path.open("rb") as file:
+        data = file.read(MAX_SOURCE_BYTES + 1)
+    if len(data) > MAX_SOURCE_BYTES:
+        raise OSError(f"source files are limited to {MAX_SOURCE_BYTES:,} bytes")
+    if b"\x00" in data:
+        raise OSError("expected assembly source text, not a binary file")
     try:
         return data.decode("utf-8-sig"), False
     except UnicodeDecodeError:

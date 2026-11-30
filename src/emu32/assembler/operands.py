@@ -171,27 +171,36 @@ def evaluate(text: str, scope: Scope, here: int) -> int:
     expr = re.sub(r"(?<![\w.])0+(?=\d)", "", expr).replace("/", "//").strip()
     try:
         return _eval(ast.parse(expr, mode="eval").body)
-    except (SyntaxError, AsmError):
-        raise AsmError(f"invalid expression '{text}'") from None
+    except (SyntaxError, RecursionError, OverflowError, ValueError):
+        raise AsmError(f"invalid expression '{text[:120]}'") from None
     except ZeroDivisionError:
         raise AsmError(f"division by zero in '{text}'") from None
 
 
 def _eval(node: ast.AST) -> int:
     if isinstance(node, ast.Constant) and isinstance(node.value, int):
-        return node.value
+        return _check_integer(node.value)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd | ast.Invert):
         value = _eval(node.operand)
         if isinstance(node.op, ast.Invert):
-            return ~value
+            return _check_integer(~value)
         return -value if isinstance(node.op, ast.USub) else value
     if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _COMPARE_OPS:
         # MASM's EQ, NE, LT, ... give -1 (all bits set) for true and 0 for false.
         holds = _COMPARE_OPS[type(node.ops[0])](_eval(node.left), _eval(node.comparators[0]))
         return -1 if holds else 0
     if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPS:
-        return _BINARY_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+        left, right = _eval(node.left), _eval(node.right)
+        if isinstance(node.op, ast.LShift | ast.RShift) and not 0 <= right <= 4096:
+            raise AsmError("expression shift count must be between 0 and 4096")
+        return _check_integer(_BINARY_OPS[type(node.op)](left, right))
     raise AsmError("invalid expression")
+
+
+def _check_integer(value: int) -> int:
+    if value.bit_length() > 4096:
+        raise AsmError("integer expression exceeds 4096 bits")
+    return value
 
 
 def rewrite_operand(text: str, scope: Scope, nasm: bool) -> str:

@@ -5,6 +5,7 @@
 #   pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
 # The result, build/dist/emu32, is both the portable folder and the installer's source.
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
@@ -24,6 +25,7 @@ analysis = Analysis(  # noqa: F821
     hiddenimports=engine_modules,
     datas=collect_data_files("emu32"),  # examples and help pages
     excludes=["tkinter", "unittest", "pytest", "pydoc"],
+    optimize=1,
 )
 pyz = PYZ(analysis.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
@@ -32,25 +34,36 @@ exe = EXE(  # noqa: F821
     [],
     exclude_binaries=True,
     name="emu32",
-    icon=os.path.join(root, "build", "emu32.ico"),  # from scripts/make_icon.py
+    icon=os.path.join(root, "build", "emu32.ico") if sys.platform == "win32" else None,
+    debug=False,
+    strip=sys.platform.startswith("linux"),
     # EMU32_CONSOLE=1 builds with a console window, to see errors while debugging a build.
     console=os.environ.get("EMU32_CONSOLE") == "1",
     upx=False,
 )
-COLLECT(exe, analysis.binaries, analysis.datas, name="emu32", upx=False)  # noqa: F821
+COLLECT(  # noqa: F821
+    exe,
+    analysis.binaries,
+    analysis.datas,
+    name="emu32",
+    strip=sys.platform.startswith("linux"),
+    upx=False,
+)
 
 # Unicorn recovers from some memory faults with longjmp. With Control Flow Guard on, Windows
 # rejects that jump and ends the process (0xC0000409). python.exe is built without CFG, so the
 # launcher is set to match. See docs/decisions.md D45.
 import struct  # noqa: E402
 
-launcher = os.path.join(DISTPATH, "emu32", "emu32.exe")  # noqa: F821
-with open(launcher, "r+b") as file:
-    image = bytearray(file.read())
-    header = struct.unpack_from("<I", image, 0x3C)[0]
-    assert image[header : header + 4] == b"PE\0\0", "not a PE file"
-    field = header + 24 + 70  # OptionalHeader.DllCharacteristics
-    flags = struct.unpack_from("<H", image, field)[0]
-    struct.pack_into("<H", image, field, flags & ~0x4000)  # IMAGE_DLLCHARACTERISTICS_GUARD_CF
-    file.seek(0)
-    file.write(image)
+if sys.platform == "win32":
+    launcher = os.path.join(DISTPATH, "emu32", "emu32.exe")  # noqa: F821
+    with open(launcher, "r+b") as file:
+        image = bytearray(file.read())
+        header = struct.unpack_from("<I", image, 0x3C)[0]
+        if image[header : header + 4] != b"PE\0\0":
+            raise ValueError("not a PE file")
+        field = header + 24 + 70  # OptionalHeader.DllCharacteristics
+        flags = struct.unpack_from("<H", image, field)[0]
+        struct.pack_into("<H", image, field, flags & ~0x4000)  # IMAGE_DLLCHARACTERISTICS_GUARD_CF
+        file.seek(0)
+        file.write(image)

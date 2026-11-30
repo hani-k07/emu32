@@ -68,13 +68,15 @@ def clean(source: str) -> tuple[list[SourceLine], list[AsmMessage]]:
     for number, raw in enumerate(source.splitlines(), start=1):
         try:
             text = _strip_comment(raw).strip()
+            if text:
+                text = map_unquoted(
+                    text, lambda part: re.sub(r"\s+", " ", _convert_numbers(part.lower()))
+                )
         except ValueError as error:
-            errors.append(AsmMessage(number, str(error)))
+            message = str(error) if "closing quote" in str(error) else "invalid numeric literal"
+            errors.append(AsmMessage(number, message))
             continue
         if text:
-            text = map_unquoted(
-                text, lambda part: re.sub(r"\s+", " ", _convert_numbers(part.lower()))
-            )
             lines.append(SourceLine(number, text))
     return lines, errors
 

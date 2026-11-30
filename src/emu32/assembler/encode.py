@@ -464,11 +464,16 @@ class _Assembler:
             dup = re.fullmatch(r"(.+?)\s*dup\s*\((.*)\)", item)
             if dup:
                 times = evaluate(dup.group(1), self.scope, self.data.here)
-                blob += self._struct_instance(name, dup.group(2) or "<>") * times
-                count += times
+                if times < 0:
+                    raise AsmError(f"DUP count {times} is negative")
+                value = dup.group(2) or "<>"
             else:
-                blob += self._struct_instance(name, item)
-                count += 1
+                times, value = 1, item
+            self.data.check_size(len(blob) + size * times)
+            instance = self._struct_instance(name, value)
+            if instance:
+                blob += instance * times
+            count += times
         self.data.define_raw(number, var, bytes(blob), size, count, kind=name)
         self.struct_vars[var] = name
 
@@ -536,6 +541,7 @@ class _Assembler:
         if self.section == "data" or self.mode.key == "com":
             pad = -self.data.here % boundary
             if pad:
+                self.data.check_size(pad)
                 self.data.define_raw(0, None, bytes(pad), 1, pad)
 
     def _proc(self, number: int, name: str, options: str) -> None:
@@ -636,6 +642,9 @@ class _Assembler:
         self.display[given] = shown
 
     def _instruction(self, number: int, text: str) -> None:
+        text = text.lstrip()
+        if text.startswith((".", "%")):
+            raise AsmError("unsupported assembler directive")
         if self.section != "code" and self.mode.key != "com":
             raise AsmError("instructions belong in the .code section")
         proc = self.procs[-1][0] if self.procs else None
@@ -674,6 +683,17 @@ class _Assembler:
     # Pass 2: rewrite operands and encode
 
     def _rewrite(self, text: str, item: _Item | None = None) -> str:
+        text = text.lstrip()
+        separator = False
+
+        def check(part: str) -> str:
+            nonlocal separator
+            separator |= any(char in part for char in ";\r\n\"'")
+            return ""
+
+        map_unquoted(text, check)
+        if separator or text.startswith((".", "%")):
+            raise AsmError("expected one instruction per source statement")
         if item is not None and item.proc and self.local_labels.get(item.proc):
             text = self._rename_local_labels(text, item.proc)
         mnemonic, _, operands = text.partition(" ")
@@ -782,7 +802,7 @@ class _Assembler:
 
     def second_pass(self) -> Program | None:
         asm: list[str] = []
-        instruction_lines: list[int] = []
+        instructions: list[tuple[int, str]] = []
         entries: list[tuple[int, int | None]] = []  # (line, data size or None) in order
         label_index: dict[str, int] = {}
         hidden: list[str] = []
@@ -813,7 +833,7 @@ class _Assembler:
                     asm.append(f"{here}:")
                     text = map_unquoted(text, lambda part, h=here: _LOCATION_RE.sub(h, part))
                 asm.append(text)
-                instruction_lines.append(item.line)
+                instructions.append((item.line, text))
                 entries.append((item.line, None))
 
         ks = keystone.Ks(keystone.KS_ARCH_X86, self.mode.ks_mode)
@@ -826,20 +846,21 @@ class _Assembler:
                 encoding, _ = ks.asm("\n".join(asm), base)
                 code = bytes(encoding or b"")
             except keystone.KsError as error:
-                self._find_line_errors(ks, asm, instruction_lines, [*self.labels, *hidden], error)
+                self._find_line_errors(ks, instructions, [*self.labels, *hidden], error)
         else:
-            self._find_line_errors(ks, asm, instruction_lines, [*self.labels, *hidden], None)
+            self._find_line_errors(ks, instructions, [*self.labels, *hidden], None)
         if self.errors:
             return None
 
         if len(code) > code_limit:
-            line = instruction_lines[-1] if instruction_lines else 0
+            line = instructions[-1][0] if instructions else 0
             limit = "64 KB" if self.mode.is_16bit else "the code section"
             self.errors.append(AsmMessage(line, f"the program code is larger than {limit}"))
             return None
 
         positions = self._positions(code, base, entries)
         addresses = [a for a, (_line, size) in zip(positions, entries, strict=True) if size is None]
+        instruction_lines = [line for line, _ in instructions]
         end = base + len(code)
         labels = {
             name: positions[i] if i < len(positions) else end for name, i in label_index.items()
@@ -950,15 +971,18 @@ class _Assembler:
                 return labels[name]
         return labels[self.display[self.labels[0]]] if self.labels else base
 
-    def _find_line_errors(self, ks, asm, instruction_lines, labels, whole_error) -> None:
+    def _find_line_errors(self, ks, instructions, labels, whole_error) -> None:
         """Assemble each instruction alone, with every label defined after it, to find all
         bad lines; Keystone itself stops at the first error without naming its line."""
+        if len(instructions) > 512 or len(labels) > 512:
+            if whole_error is not None:
+                self.errors.append(AsmMessage(0, f"assembly failed: {_ks_text(whole_error)}"))
+            return
         tail = "\n".join(f"{name}:" for name in labels)
         base = self._bases()[0]
         failing = {e.line for e in self.errors}
-        texts = [t for t in asm if not t.endswith(":")]
         found = False
-        for number, text in zip(instruction_lines, texts, strict=True):
+        for number, text in instructions:
             if number in failing:
                 continue
             try:
@@ -967,7 +991,7 @@ class _Assembler:
                 self.errors.append(AsmMessage(number, self._explain(error, text)))
                 found = True
         if whole_error is not None and not found:
-            line = instruction_lines[-1] if instruction_lines else 0
+            line = instructions[-1][0] if instructions else 0
             self.errors.append(AsmMessage(line, f"assembly failed: {_ks_text(whole_error)}"))
 
     def _explain(self, error: keystone.KsError, text: str) -> str:
@@ -1050,12 +1074,16 @@ def assemble(
     """Assemble source text. Raises AssemblyError listing every problem found.
 
     With `mode=None`, the program model is detected from the source."""
+    if len(source) > 2 * 1024 * 1024:
+        raise AssemblyError([AsmMessage(1, "assembly source exceeds the 2 MiB input limit")])
     lines, errors = clean(source)
     if mode is None:
         mode = detect_model(lines, intel_syntax)
     structs: dict[str, list[StructField]] = {}
     if not intel_syntax:
         lines, structs = preprocess(lines, errors)
+        if errors:
+            raise AssemblyError(errors)
     layout = None
     # A COM program's data sits between its instructions, so data addresses depend on
     # instruction sizes and the other way round. Each pass uses the previous pass's

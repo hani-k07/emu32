@@ -463,7 +463,7 @@ class ScreenPanel(QWidget):
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setFont(fixed_font())
-        self.output.setToolTip("Everything the program printed, as text you can copy.")
+        self.output.setToolTip("The program's output as text you can copy, up to the output limit.")
         self.tabs = QTabWidget()
         self.tabs.addTab(scroll, "Screen")
         self.tabs.addTab(self.output, "Output")
@@ -492,15 +492,11 @@ class ScreenPanel(QWidget):
             self.output.setPlainText(text)
             self.output.moveCursor(self.output.textCursor().MoveOperation.End)
 
-    def append(self, text: str) -> None:
-        cursor = self.output.textCursor()
-        cursor.movePosition(cursor.MoveOperation.End)
-        cursor.insertText(text)
-        self.output.setTextCursor(cursor)
-
     def show_screen(self, screen) -> None:
         """Redraw the grid if the program's screen changed."""
-        self.view.show_state(screen.version, screen.state())
+        snapshot = screen.live_state()
+        if snapshot is not None:
+            self.view.show_state(*snapshot)
 
     def set_waiting(self, waiting: bool) -> None:
         self.status.setText("Waiting for input" if waiting else "")

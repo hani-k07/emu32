@@ -253,11 +253,14 @@ class Emulator:
     def step(self) -> RunResult:
         return self._advance(1)
 
-    def run(self, max_steps: int | None = None) -> RunResult:
+    def run(self, max_steps: int | None = None, *, exact: bool = False) -> RunResult:
         limit = self.max_steps if max_steps is None else max_steps
-        result = self._advance(limit)
+        result = self._advance(limit, exact=exact)
         if result.reason is StopReason.LIMIT:
-            return replace(result, message=f"step limit reached ({limit:,} instructions)")
+            return replace(
+                result,
+                message=f"program did not terminate: step limit reached ({limit:,} instructions)",
+            )
         return result
 
     def stop(self) -> None:
@@ -337,7 +340,7 @@ class Emulator:
         self._fault = (message, address)
         self.uc.emu_stop()
 
-    def _advance(self, limit: int) -> RunResult:
+    def _advance(self, limit: int, *, exact: bool = False) -> RunResult:
         if self.uc is None:
             raise EmulatorError("no program is loaded")
         if self.exited:
@@ -348,7 +351,7 @@ class Emulator:
         approximate = False
         try:
             while done < limit:
-                counting = done < self.exact_steps
+                counting = exact or done < self.exact_steps
                 if not counting and self._block_hook is not None:
                     self.uc.hook_del(self._block_hook)  # full speed from here on
                     self._block_hook = None
@@ -547,6 +550,12 @@ class Emulator:
         return flags.decode(self.register(self.mode.flags_register))
 
     def read_memory(self, address: int, size: int) -> bytes:
+        if size == 0:
+            return b""
+        if size < 0 or not any(
+            region.start <= address and address + size <= region.end for region in self.mode.regions
+        ):
+            raise EmulatorError(f"cannot read {size} bytes at {self.mode.format_address(address)}")
         try:
             return bytes(self.uc.mem_read(address, size))
         except unicorn.UcError as error:
@@ -565,3 +574,17 @@ class Emulator:
             raise EmulatorError(
                 f"cannot write {len(data)} bytes at {self.mode.format_address(address)}"
             ) from error
+
+    def write_guest_memory(self, address: int, data: bytes) -> None:
+        if not data:
+            return
+        if not any(
+            region.perms & unicorn.UC_PROT_WRITE
+            and region.start <= address
+            and address + len(data) <= region.end
+            for region in self.mode.regions
+        ):
+            raise EmulatorError(
+                f"cannot write to guest memory at {self.mode.format_address(address)}"
+            )
+        self.write_memory(address, data)
