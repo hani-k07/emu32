@@ -129,7 +129,7 @@ after each item: forward when DF = 0 (`cld`), backward when DF = 1 (`std`).
 | `cld`, `std` | DF = 0, DF = 1 |
 | `stc`, `clc`, `cmc` | set, clear or flip CF |
 | `int 21h` | a console service; see the Syntax reference |
-| `hlt` | ends the program in Forge32 |
+| `hlt` | ends the program in emu32 |
 
 Any other 32-bit instruction that the assembler knows also works; the tables
 list the ones courses use most.

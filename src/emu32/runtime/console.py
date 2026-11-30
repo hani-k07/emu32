@@ -33,6 +33,25 @@ class Console:
         # Optional callbacks, called from the emulator thread.
         self.on_output: Callable[[str], None] | None = None
         self.on_wait: Callable[[bool], None] | None = None
+        self._consumed: list[str] | None = None
+        self._cleared_output: str | None = None
+
+    def begin_step(self) -> None:
+        self._consumed = []
+        self._cleared_output = None
+
+    def end_step(self) -> tuple[str, str | None]:
+        consumed = "".join(self._consumed or [])
+        self._consumed = None
+        cleared, self._cleared_output = self._cleared_output, None
+        return consumed, cleared
+
+    def restore_step(self, consumed: str, output: str | None) -> None:
+        with self._cond:
+            self._input = consumed + self._input
+            if output is not None:
+                self._output = [output] if output else []
+                self._output_length = len(output)
 
     # Output
 
@@ -67,6 +86,8 @@ class Console:
     def clear_output(self) -> None:
         """Clear the screen (Clrscr). Typed input that is not read yet stays."""
         with self._cond:
+            if self._consumed is not None and self._cleared_output is None:
+                self._cleared_output = self.output()
             self._output.clear()
             self._output_length = 0
         self.screen.clear()
@@ -84,6 +105,8 @@ class Console:
             if not self._input:
                 return None
             char, self._input = self._input[0], self._input[1:]
+            if self._consumed is not None:
+                self._consumed.append(char)
             return char
 
     def length(self) -> int:
@@ -123,13 +146,19 @@ class Console:
 
     def read_line(self) -> str:
         self._wait(lambda: "\n" in self._input)
-        line, _, self._input = self._input.partition("\n")
-        return line.rstrip("\r")
+        with self._cond:
+            line, separator, self._input = self._input.partition("\n")
+            if self._consumed is not None:
+                self._consumed.append(line + separator)
+            return line.rstrip("\r")
 
     def read_char(self) -> str:
         self._wait(lambda: bool(self._input))
-        char, self._input = self._input[0], self._input[1:]
-        return char
+        with self._cond:
+            char, self._input = self._input[0], self._input[1:]
+            if self._consumed is not None:
+                self._consumed.append(char)
+            return char
 
     def _wait(self, ready: Callable[[], bool]) -> None:
         with self._cond:

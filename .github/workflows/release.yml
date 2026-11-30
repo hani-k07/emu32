@@ -1,4 +1,4 @@
-name: Forge32 release
+name: emu32 release
 
 # Packaging changes build and verify the distributions. A version tag also publishes them.
 on:
@@ -68,7 +68,7 @@ jobs:
         run: |
           $app = "$env:LOCALAPPDATA\Programs\emu32"
           $programs = [Environment]::GetFolderPath('Programs')
-          $legacy = Join-Path $programs 'emu32.lnk'
+          $legacy = Join-Path $programs 'Forge32.lnk'
           $shell = New-Object -ComObject WScript.Shell
           $shortcut = $shell.CreateShortcut($legacy)
           $shortcut.TargetPath = "$app\emu32.exe"
@@ -76,7 +76,7 @@ jobs:
           $setup = Start-Process build\installer\emu32-setup.exe -Wait -PassThru `
             -ArgumentList '/VERYSILENT','/CURRENTUSER','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log'
           if ($setup.ExitCode -ne 0) { Get-Content install.log; exit 1 }
-          $menu = Join-Path $programs 'Forge32.lnk'
+          $menu = Join-Path $programs 'emu32.lnk'
           if (-not (Test-Path "$app\emu32.exe")) { "not installed in $app"; exit 1 }
           if (-not (Test-Path $menu)) { "no Start Menu entry"; exit 1 }
           if (Test-Path $legacy) { "old Start Menu entry still present"; exit 1 }
@@ -98,7 +98,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $name = "Forge32-$version-windows"
+          $name = "emu32-$version-windows"
           $stage = "build\stage"
           New-Item -ItemType Directory $stage | Out-Null
           Copy-Item build\installer\emu32-setup.exe $stage
@@ -146,18 +146,17 @@ jobs:
       - name: Build and verify the archive
         id: archive
         env:
-          EMU32_HOME: ${{ runner.temp }}/forge32-home
+          EMU32_HOME: ${{ runner.temp }}/emu32-home
         run: |
           python -m PyInstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
-          mv build/dist/emu32 build/dist/Forge32
-          cp LICENSE THIRD_PARTY_NOTICES.md packaging/forge32.desktop docs/images/logo.png build/dist/Forge32/
-          mv build/dist/Forge32/logo.png build/dist/Forge32/forge32.png
+          cp LICENSE THIRD_PARTY_NOTICES.md packaging/emu32.desktop docs/images/logo.png build/dist/emu32/
+          mv build/dist/emu32/logo.png build/dist/emu32/emu32.png
           version=$(python -c "from emu32 import __version__; print(__version__)")
-          archive="Forge32-$version-linux-x86_64.tar.gz"
-          tar -C build/dist -czf "$archive" Forge32
+          archive="emu32-$version-linux-x86_64.tar.gz"
+          tar -C build/dist -czf "$archive" emu32
           mkdir -p 'build/verify path'
           tar -C 'build/verify path' -xzf "$archive"
-          'build/verify path/Forge32/forge32' --self-test || { cat "$EMU32_HOME/emu32.log"; exit 1; }
+          'build/verify path/emu32/emu32' --self-test || { cat "$EMU32_HOME/emu32.log"; exit 1; }
           sha256sum "$archive" > "$archive.sha256"
           echo "name=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
@@ -250,13 +249,13 @@ jobs:
           sha256sum --check "$LINUX_ARCHIVE.sha256"
           cat > notes.md <<EOF
           On Windows, extract **$WINDOWS_ARCHIVE** and run the installer or the executable in the portable folder.
-          On Linux x86-64, extract **$LINUX_ARCHIVE** and run the Forge32 launcher.
+          On Linux x86-64, extract **$LINUX_ARCHIVE** and run the emu32 launcher.
           The Windows SHA-256 is $WINDOWS_HASH. The Linux SHA-256 is attached as a separate file.
 
           Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md
           EOF
           gh release create "$GITHUB_REF_NAME" "$WINDOWS_ARCHIVE" "$LINUX_ARCHIVE" "$LINUX_ARCHIVE.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Forge32 $VERSION" --notes-file notes.md
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "emu32 $VERSION" --notes-file notes.md
           mkdir published
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir published
           cp windows.sha256 published/

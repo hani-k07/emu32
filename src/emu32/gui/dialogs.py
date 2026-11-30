@@ -104,7 +104,12 @@ class NewFileDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Start from:"))
         for key, label, note in (
-            ("com", "&COM program", "org 100h ... ret, as in the 8086 lab. The default."),
+            (
+                "org32",
+                "32-bit &classroom program",
+                ".386, org 100h, code, ret, then data. The default.",
+            ),
+            ("com", "&COM program", "16-bit compatibility for existing org 100h lab files."),
             ("exe", "&EXE program", ".model small with .data and .code, ends with int 21h/4Ch."),
             ("console", "32-bit &flat program", ".386 and .model flat, 32-bit registers."),
             (
@@ -135,7 +140,7 @@ class NewFileDialog(QDialog):
         layout.addWidget(buttons)
 
     def _update_intel(self, *_args) -> None:
-        dos = self.template_key() in ("com", "exe")
+        dos = self.template_key() in ("org32", "com", "exe")
         self.intel.setEnabled(not dos)
         if dos:
             self.intel.setChecked(False)

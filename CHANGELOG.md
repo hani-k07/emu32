@@ -6,16 +6,30 @@ whole semester.
 
 ## Unreleased (2026-11-30)
 
+- Make .386 / org 100h the primary classroom model, with real 32-bit LOOP, stack,
+  CALL/RET, inline DB/DW/DD variables, and both DOS and Irvine-style services.
+- Add six ORG classroom examples and course, safety and repeated-session tests.
+- Rewrite student and architecture documentation around the primary ORG workflow.
+- Apply the latest requested footer text, Created by UaK, and refresh light screenshots.
+
+- Restore the emu32 product name in the editor, debugger and distributions.
+- Use the bright light theme by default and show it in the refreshed screenshots.
+- Add Run to Cursor, editable flags, multiline input scripts, trace recording and export.
+- Restore consumed input and Clrscr output during Step Back. Bound console undo storage.
+- Accept BITS 32 and USE32 classroom source. Start unlabelled flat programs before their
+  first loop or procedure label so setup instructions execute.
+- Verify all six supplied EMU386 Classroom examples and refresh the README screenshots.
+
 - Bound assembly-time data allocations and macro expansion, enforce guest service memory
   ranges and write permissions, and cap debugger output.
 - Explain instruction-budget stops and validate local source and recovery paths.
 - Document the guest execution boundary and configure optimized frozen builds.
-- Rebrand the editor, debugger, help, and installer as Forge32. Add an original icon
+- Rebrand the editor, debugger, help, and installer as emu32. Add an original icon
   and the permanent Created by UaK credit.
 - Show IP or EIP in the debugger status bar and navigate to known error columns.
 - Add an x86-64 Linux release archive and a frozen-build check in Linux CI.
 - Exclude Qt 6.12.0 on Python 3.11 to avoid an upstream interpreter shutdown crash.
-- Update classroom materials, support templates, and distribution credits for Forge32.
+- Update classroom materials, support templates, and distribution credits for emu32.
 - Bundle versioned native libraries and X11 dependencies in the Linux package.
 
 ## 0.16.1 (2026-11-24)

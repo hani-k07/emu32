@@ -242,9 +242,15 @@ class RegistersPanel(QWidget):
 
 
 class FlagsPanel(QWidget):
+    edit_requested = Signal(str)
+
     def __init__(self) -> None:
         super().__init__()
         self.table = make_table(["", "Flag", "Value", "Meaning"], len(FLAG_MEANINGS))
+        self.table.setToolTip("Double-click a flag to toggle it while execution is paused.")
+        self.table.cellDoubleClicked.connect(
+            lambda row, _column: self.edit_requested.emit(list(FLAG_MEANINGS)[row])
+        )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.table)
@@ -452,6 +458,8 @@ class ScreenPanel(QWidget):
 
     submitted = Signal(str)
     typed = Signal(str)
+    clear_requested = Signal()
+    queued = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -467,6 +475,20 @@ class ScreenPanel(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(scroll, "Screen")
         self.tabs.addTab(self.output, "Output")
+        if theme.current_name() == "light":
+            self.tabs.setCurrentWidget(self.output)
+        self.input_queue = QPlainTextEdit()
+        self.input_queue.setFont(fixed_font())
+        self.input_queue.setPlaceholderText("Queue program input, one value per line")
+        queue_panel = QWidget()
+        queue_layout = QVBoxLayout(queue_panel)
+        queue_layout.addWidget(self.input_queue)
+        queue_button = QPushButton("Queue input")
+        queue_button.clicked.connect(self._queue_input)
+        queue_layout.addWidget(queue_button)
+        self.tabs.addTab(queue_panel, "Input")
+        self.clear_button = QPushButton("Clear screen")
+        self.clear_button.clicked.connect(self.clear_requested)
         self.input = QLineEdit()
         self.input.setPlaceholderText("Type input for the program and press Enter")
         self.send = QPushButton("&Send")
@@ -478,6 +500,7 @@ class ScreenPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.tabs)
         layout.addLayout(row)
+        layout.addWidget(self.clear_button)
         layout.addWidget(self.status)
         self.input.returnPressed.connect(self._submit)
         self.send.clicked.connect(self._submit)
@@ -486,6 +509,13 @@ class ScreenPanel(QWidget):
         text = self.input.text()
         self.input.clear()
         self.submitted.emit(text)
+
+    def _queue_input(self) -> None:
+        text = self.input_queue.toPlainText()
+        if text:
+            self.queued.emit(text if text.endswith("\n") else text + "\n")
+            self.input_queue.clear()
+            self.status.setText("Input queued")
 
     def set_text(self, text: str) -> None:
         if self.output.toPlainText() != text:
@@ -512,7 +542,7 @@ class AuxPanel(QWidget):
         self.counter = QLabel("Instructions executed: 0")
         self.trace = QListWidget()
         self.trace.setFont(fixed_font())
-        note = QLabel("The trace lists single steps; Run does not record them.")
+        note = QLabel("The trace lists single steps. Enable Record Run trace to trace Run as well.")
         note.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

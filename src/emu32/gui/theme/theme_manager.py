@@ -13,7 +13,7 @@ from emu32.gui.theme.tokens import COLOR_TOKENS, UI_POINT_SIZE
 PALETTES = {"dark": dark.PALETTE, "light": light.PALETTE, "contrast": contrast.PALETTE}
 CHOICES = (("dark", "Dark"), ("light", "Light"))  # contrast is projector mode, not a choice
 
-DEFAULT_THEME = "dark"  # spec 10.1 (D82); Options switches to light, and it is remembered
+DEFAULT_THEME = "light"
 _current = DEFAULT_THEME
 
 

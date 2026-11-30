@@ -12,6 +12,12 @@ EXAMPLES = Path(__file__).parent.parent / "src" / "emu32" / "examples"
 
 # file -> (typed input, expected screen output)
 EXPECTED = {
+    "org32/loop.asm": ("", ""),
+    "org32/array_sum.asm": ("", "150\n"),
+    "org32/dos_and_library.asm": ("7\n", "Enter a number: 7\n14\n"),
+    "org32/procedure.asm": ("", "42\n"),
+    "org32/multiply.asm": ("", "3000000\n"),
+    "org32/string_copy.asm": ("", "Copied with REP MOVSB.\n"),
     "com/hello_world.asm": ("", "Hello, world!\n"),
     "com/echo_key.asm": ("x", "Press a key: x\nYou pressed: x"),
     "com/sum_array.asm": ("", "Sum: 100"),
@@ -49,7 +55,7 @@ EXPECTED = {
     "flat/employee_records.asm": ("", "Total salary: 159000\nLongest service: Chen\n"),
     "flat/add_64bit.asm": ("", "Result: 0000000400000000h\n"),
 }
-MODEL_OF_GROUP = {"com": "com", "exe": "exe", "flat": "flat"}
+MODEL_OF_GROUP = {"org32": "org32", "com": "com", "exe": "exe", "flat": "flat"}
 
 
 def run_example(name: str, typed: str) -> tuple[Session, object]:
@@ -71,7 +77,7 @@ def test_examples_have_a_description_and_level_and_match_their_folder():
     from emu32.gui.editor_window import examples
 
     found = examples()
-    assert [e.group for e in found][:1] == ["com"]  # COM first
+    assert [e.group for e in found][:1] == ["org32"]
     for example in found:
         assert example.description and example.level in ("Basic", "Intermediate"), example
         program = Session().compile(

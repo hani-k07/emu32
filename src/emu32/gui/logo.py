@@ -1,4 +1,4 @@
-"""Render the Forge32 SVG for the app icon, installer, and documentation."""
+"""Render the emu32 SVG for the app icon, installer, and documentation."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 @cache
 def logo_svg() -> str:
-    return (resources.files("emu32.gui") / "forge32.svg").read_text(encoding="utf-8")
+    return (resources.files("emu32.gui") / "emu32.svg").read_text(encoding="utf-8")
 
 
 def draw_logo(painter: QPainter, size: float) -> None:

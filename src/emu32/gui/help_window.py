@@ -14,6 +14,7 @@ PAGES = {
     "syntax": "Syntax reference",
     "instructions": "Instruction reference",
     "visual_studio": "Coming from Visual Studio",
+    "classroom": "Writing classroom programs",
 }
 
 

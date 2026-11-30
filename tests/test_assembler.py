@@ -156,9 +156,9 @@ def test_entry_point_from_end_directive():
     assert program.entry == program.labels["start"] == CODE + 1
 
 
-def test_entry_point_defaults_to_main_then_first_label():
+def test_entry_point_defaults_to_main_then_first_instruction():
     assert assemble("nop\nfirst:\nret\nmain:\nret").entry == CODE + 2
-    assert assemble("nop\nfirst:\nret").entry == CODE + 1
+    assert assemble("nop\nfirst:\nret").entry == CODE
     assert assemble("nop\nret").entry == CODE
 
 

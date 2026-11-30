@@ -26,7 +26,7 @@ from emu32.assembler.operands import (
     split_operands,
     substitute_names,
 )
-from emu32.cpu_mode import COM_MODEL, EXE_MODEL, FLAT_MODEL, MODE32, CpuMode
+from emu32.cpu_mode import COM_MODEL, EXE_MODEL, FLAT_MODEL, MODE32, ORG32_MODEL, CpuMode
 
 _PREFIXES = {"rep", "repe", "repz", "repne", "repnz", "lock"}
 # Instructions whose operands legitimately differ in size.
@@ -49,7 +49,7 @@ _UNSUPPORTED_WORDS = {
     "struc": "structures are supported in MASM style only",
     "ends": "ENDS without a matching STRUCT; segments are not supported",
     "segment": "segments are not supported; use .data and .code",
-    "assume": "ASSUME is not needed: Forge32 uses flat 32-bit memory without segments",
+    "assume": "ASSUME is not needed: emu32 uses flat 32-bit memory without segments",
 }
 _MAKE_LINE_RE = re.compile(r"^#make_(\w+)#$")
 _DOS_MODELS = ("tiny", "small", "compact", "medium", "large", "huge")
@@ -183,10 +183,10 @@ class _Assembler:
         self.mode = mode
         self.nasm = nasm
         self.scope = Scope(externals={} if mode.is_16bit else dict(externals))
-        if mode.is_16bit:
+        if mode.is_16bit or mode.inline_image:
             # COM: data goes where the source puts it; EXE: .data first, at 100h.
             self.data = DataBuilder(mode.image_base, 0xF000, self.scope)
-            if mode.key == "com":
+            if mode.inline_image:
                 self.data.emit = self._emit_data
         else:
             data = mode.region("data")
@@ -211,7 +211,7 @@ class _Assembler:
         for line in lines:
             if self.ended:
                 break
-            if self.mode.key == "com":
+            if self.mode.inline_image:
                 self.data.cursor = self._location(line.number)
             try:
                 self._line(line.number, line.text)
@@ -229,7 +229,7 @@ class _Assembler:
         return starts[index][1] if index < len(starts) else self.layout.end
 
     def _emit_data(self, number: int, blob: bytes) -> None:
-        if self.section != "code" and self.mode.key != "com":
+        if self.section != "code" and not self.mode.inline_image:
             return
         self.items.append(_Item(number, "", data=blob))
 
@@ -249,6 +249,13 @@ class _Assembler:
         first = words[0]
         second = words[1] if len(words) > 1 else ""
         rest = text[len(first) :].strip()
+
+        if first in ("bits", "use32"):
+            if (first == "bits" and rest != "0x20") or (first == "use32" and rest):
+                raise AsmError("only BITS 32 or USE32 is supported")
+            if self.mode.is_16bit:
+                raise AsmError("select the 32-bit flat model for BITS 32 or USE32")
+            return
 
         if _MAKE_LINE_RE.match(text) or (first == "name" and second[:1] in "'\""):
             return  # file-format lines of DOS lab files; the model is already chosen
@@ -290,7 +297,7 @@ class _Assembler:
             return
         if first in ("extern", "extrn", "externdef"):
             raise AsmError(
-                "EXTERN refers to a procedure in another source file; Forge32 assembles one "
+                "EXTERN refers to a procedure in another source file; emu32 assembles one "
                 "file at a time, so put that procedure in this file"
             )
         if first == "local":
@@ -330,7 +337,7 @@ class _Assembler:
         self._instruction(number, text)
 
     def _org(self, number: int, rest: str) -> None:
-        if self.mode.key != "com":
+        if not self.mode.inline_image:
             self.warnings.append(
                 AsmMessage(number, "ORG is ignored; code starts at the code section")
             )
@@ -362,7 +369,7 @@ class _Assembler:
             if not rest.startswith("flat") and not self.mode.is_16bit:
                 self.warnings.append(
                     AsmMessage(
-                        number, f".model {rest} is treated as flat: Forge32 runs 32-bit programs"
+                        number, f".model {rest} is treated as flat: emu32 runs 32-bit programs"
                     )
                 )
         elif word in _HIGH_LEVEL:
@@ -402,7 +409,7 @@ class _Assembler:
             name, at = words[0].rstrip(":"), 1
         else:
             return False
-        if self.section != "data" and self.mode.key != "com":
+        if self.section != "data" and not self.mode.inline_image:
             raise AsmError("data definitions belong in the .data section")
         directive, operands = words[at], " ".join(words[at + 1 :])
         if directive == "times":
@@ -538,7 +545,7 @@ class _Assembler:
     def _align(self, boundary: int) -> None:
         if boundary <= 0 or boundary & (boundary - 1):
             raise AsmError(f"ALIGN needs a power of two, not {boundary}")
-        if self.section == "data" or self.mode.key == "com":
+        if self.section == "data" or self.mode.inline_image:
             pad = -self.data.here % boundary
             if pad:
                 self.data.check_size(pad)
@@ -622,7 +629,7 @@ class _Assembler:
         self.frame = None
 
     def _code_label(self, number: int, name: str, scope_global: bool = False) -> None:
-        if self.section != "code" and self.mode.key != "com":
+        if self.section != "code" and not self.mode.inline_image:
             raise AsmError("code labels belong in the .code section")
         proc = self.procs[-1][0] if self.procs else None
         if proc and not scope_global:
@@ -794,6 +801,13 @@ class _Assembler:
             # MASM: `mov dx, msg` reads memory. NASM: it is the address unless in brackets.
             if not self.nasm or "[" in source:
                 return
+        if self.mode.key == "org32":
+            try:
+                value = evaluate(source.strip("[]"), self.scope, 0)
+                if 0 <= value < (1 << bits):
+                    return
+            except AsmError:
+                pass  # dynamic addressing is checked by the CPU during execution
         wide = f"e{dest}" if f"e{dest}" in REGISTER_BITS else "edx"
         raise AsmError(
             f"{dest} is a {bits}-bit register and cannot hold the 32-bit address of "
@@ -866,7 +880,7 @@ class _Assembler:
             name: positions[i] if i < len(positions) else end for name, i in label_index.items()
         }
         layout = None
-        if self.mode.is_16bit:
+        if self.mode.is_16bit or self.mode.inline_image:
             first: dict[int, int] = {}
             for address, (line, _size) in zip(positions, entries, strict=True):
                 first.setdefault(line, address)
@@ -879,8 +893,8 @@ class _Assembler:
             )
         return Program(
             code=code,
-            data=b"" if self.mode.key == "com" else bytes(self.data.data),
-            entry=base if self.mode.key == "com" else self._entry(labels, base),
+            data=b"" if self.mode.inline_image else bytes(self.data.data),
+            entry=base if self.mode.inline_image else self._entry(labels, base),
             symbols=dict(self.scope.symbols),
             constants=dict(self.scope.constants),
             labels=labels,
@@ -926,7 +940,7 @@ class _Assembler:
 
     def _bases(self) -> tuple[int, int, int]:
         """Code base, data base and the largest code size for this model."""
-        if self.mode.key == "com":
+        if self.mode.inline_image:
             return self.image_base, self.image_base, 0xF000 - self.image_base
         if self.mode.key == "exe":
             # .data at 100h, code from the next 16-byte boundary after it (D81).
@@ -969,6 +983,8 @@ class _Assembler:
         for name in ("main", "_start"):
             if name in labels:
                 return labels[name]
+        if not self.mode.is_16bit:
+            return base
         return labels[self.display[self.labels[0]]] if self.labels else base
 
     def _find_line_errors(self, ks, instructions, labels, whole_error) -> None:
@@ -1037,11 +1053,17 @@ def _ks_text(error: keystone.KsError) -> str:
 
 def detect_model(lines: list[SourceLine], intel_syntax: bool = False) -> CpuMode:
     """The program model a source asks for (spec section 6, D81)."""
+    if any(line.text == ".386" for line in lines) and any(
+        line.text.startswith("org ") for line in lines
+    ):
+        return ORG32_MODEL
     if intel_syntax:
         return FLAT_MODEL
     flat_hint = sections = False
     for line in lines:
         text = line.text
+        if text in ("bits 0x20", "use32"):
+            return FLAT_MODEL
         make = _MAKE_LINE_RE.match(text)
         if make:
             return EXE_MODEL if make.group(1) == "exe" else COM_MODEL

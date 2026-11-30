@@ -165,7 +165,12 @@ class Session:
         self.trace.clear()
         with self.lock:
             self.emulator.load(
-                program.code, program.data, program.entry, program.code_base, program.data_base
+                program.code,
+                program.data,
+                program.entry,
+                program.code_base,
+                program.data_base,
+                instruction_addresses=tuple(program.address_to_line),
             )
         self._listing = []
         self._publish()
@@ -236,6 +241,7 @@ class Session:
         snapshot = (emu.total_steps, emu.exited, self.console.length())
         screen = self.console.screen
         screen.begin_step()
+        self.console.begin_step()
         emu.start_recording()
         try:
             result = emu.step()
@@ -247,10 +253,19 @@ class Session:
         finally:
             accesses = tuple(emu.stop_recording())
             screen_before = screen.end_step()
+            consumed, cleared = self.console.end_step()
         writes = tuple(a for a in accesses if a.kind == "write")
         if result.steps or writes:
             self.history.push(
-                HistoryEntry(before, writes, *snapshot, fpu=fpu_before, screen=screen_before)
+                HistoryEntry(
+                    before,
+                    writes,
+                    *snapshot,
+                    fpu=fpu_before,
+                    screen=screen_before,
+                    consumed_input=consumed,
+                    cleared_output=cleared,
+                )
             )
         record = None
         if insn is not None:
@@ -271,6 +286,25 @@ class Session:
     def step_over(self) -> Outcome:
         with self.lock:
             outcome = self._step_over()
+        self._publish()
+        return outcome
+
+    def run_to_line(self, line: int) -> Outcome:
+        with self.lock:
+            self._require()
+            address = self.program.line_to_address.get(line)
+            if address is None:
+                raise SessionError("choose a source line with an executable instruction")
+            if address == self.emulator.register(self.mode.instruction_pointer):
+                return self._outcome(RunResult(StopReason.BREAKPOINT, 0, address=address))
+            temporary = address not in self.emulator.breakpoints
+            if temporary:
+                self.emulator.add_breakpoint(address)
+            try:
+                outcome = self._run()
+            finally:
+                if temporary:
+                    self.emulator.remove_breakpoint(address)
         self._publish()
         return outcome
 
@@ -361,6 +395,7 @@ class Session:
             return False
         undo(self.emulator, entry)
         self.console.truncate(entry.console_length)
+        self.console.restore_step(entry.consumed_input, entry.cleared_output)
         if entry.screen is not None:
             self.console.screen.restore(entry.screen)
         ip = self.mode.instruction_pointer
@@ -561,6 +596,7 @@ def syntax_words() -> dict[str, frozenset[str]]:
         "includelib", "offset", "ptr", "lengthof", "sizeof", "type", "times", "section",
         "global", "extern", "org", "option", "proto", "macro", "endm", "local", "struct",
         "struc", "ends", "textequ", "label", "align", "even", "invoke", "addr", "uses",
+        "bits", "use32",
     }  # fmt: skip
     return {
         "instructions": MNEMONICS,

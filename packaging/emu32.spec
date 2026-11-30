@@ -42,7 +42,7 @@ exe = EXE(  # noqa: F821
     analysis.scripts,
     [],
     exclude_binaries=True,
-    name="emu32" if is_windows else "forge32",
+    name="emu32",
     icon=os.path.join(root, "build", "emu32.ico") if is_windows else None,
     debug=False,
     strip=is_linux,

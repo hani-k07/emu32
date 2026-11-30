@@ -11,7 +11,7 @@ Both run in CI.
 | File | Holds |
 |---|---|
 | `tokens.py` | token names, spacing, radius, type scale |
-| `dark.py`, `light.py` | the two themes a user can choose; dark is the default |
+| `dark.py`, `light.py` | the two themes a user can choose; light is the default |
 | `contrast.py` | the high-contrast palette used by projector mode |
 | `stylesheet.py` | one Qt stylesheet template, filled from a palette |
 | `theme_manager.py` | applies a theme (palette, stylesheet, UI font) and hands out colors |

@@ -1,6 +1,6 @@
 # Earlier architecture notes
 
-See the [current architecture](../ARCHITECTURE.md) for Forge32. This page records
+See the [current architecture](../ARCHITECTURE.md) for emu32. This page records
 the original flat-model design.
 
 ```

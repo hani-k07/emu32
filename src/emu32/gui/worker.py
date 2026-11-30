@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from threading import Lock
+from time import monotonic
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
@@ -17,11 +18,24 @@ class _Worker(QObject):
         super().__init__()
         self.session = session
 
-    @Slot(str, float)
-    def execute(self, command: str, delay: float) -> None:
+    @Slot(str, float, int)
+    def execute(self, command: str, delay: float, line: int) -> None:
         session = self.session
         try:
-            if command == "run" and delay > 0:
+            if command == "run_to_cursor":
+                outcome = session.run_to_line(line)
+            elif command == "run_trace":
+                updated = 0.0
+
+                def report(outcome):
+                    nonlocal updated
+                    now = monotonic()
+                    if now - updated >= 0.033:
+                        self.stepped.emit(outcome)
+                        updated = now
+
+                outcome = session.run_with_delay(delay, report)
+            elif command == "run" and delay > 0:
                 outcome = session.run_with_delay(delay, self.stepped.emit)
             else:
                 outcome = {
@@ -41,7 +55,7 @@ class SessionRunner(QObject):
     stepped = Signal(object)
     output = Signal(str)
     waiting = Signal(bool)
-    _request = Signal(str, float)
+    _request = Signal(str, float, int)
 
     def __init__(self, session: Session, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -63,13 +77,13 @@ class SessionRunner(QObject):
         session.console.on_wait = self.waiting.emit
         self._thread.start()
 
-    def start(self, command: str, delay_ms: int = 0) -> bool:
+    def start(self, command: str, delay_ms: int = 0, *, line: int = 0) -> bool:
         """Start "run", "step" or "step_over". Returns False if a command is still running."""
         if self.busy:
             return False
         self.busy = True
         self._output_timer.start()
-        self._request.emit(command, delay_ms / 1000)
+        self._request.emit(command, delay_ms / 1000, line)
         return True
 
     def stop(self) -> None:

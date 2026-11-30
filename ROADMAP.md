@@ -1,9 +1,11 @@
-# Forge32 roadmap
+# emu32 roadmap
 
-- Keep verifying flat IA-32, MASM, and Irvine32 programs from classroom examples.
-- Validate frozen distributions across the existing Windows and Linux CI targets.
-- Keep existing COM and EXE source compatibility. New 16-bit work is outside this pass.
-- Consider moving native engines behind an operating-system process boundary. The
-  debugger transport and platform-specific restrictions need maintainer approval.
-- Review the proposed branding statement in [DECISIONS.md](DECISIONS.md) before adoption.
-- Review any future changes to the editor or debugger layout with instructors.
+- Continue verifying the .386 / org 100h structure across semester instruction families.
+- Broaden malformed-source, long-running UI and native-memory stress verification.
+- Review OS process isolation for the native engines before claiming hostile-workload
+  containment.
+- Verify packages on additional Linux desktop environments and classroom PC images.
+- Keep 16-bit-only work outside this round.
+- Obtain maintainer approval before adopting the proposed branding terms or changing
+  existing license terms. See [DECISIONS.md](DECISIONS.md).
+- Treat any future change to the source-editor layout as a separate design decision.
