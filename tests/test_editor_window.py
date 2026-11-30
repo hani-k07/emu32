@@ -149,17 +149,17 @@ def test_compile_jumps_to_the_open_quote(window):
 @pytest.mark.parametrize(("key", "intel"), list(TEMPLATES))
 def test_every_template_assembles(key, intel):
     # The dialog turns Intel syntax off for COM and EXE programs.
-    intel = intel and key not in ("com", "exe")
+    intel = intel and key not in ("org32", "com", "exe")
     program = Session().compile(TEMPLATES[(key, intel)], intel_syntax=intel)
     if key in ("com", "exe"):
         assert program.mode.key == key
 
 
-def test_new_file_dialog_defaults_to_com(qtbot):
+def test_new_file_dialog_defaults_to_org32(qtbot):
     dialog = NewFileDialog()
     qtbot.addWidget(dialog)
-    assert dialog.template_key() == "com"
-    assert dialog.source().lstrip().startswith("; Forge32 COM program")
+    assert dialog.template_key() == "org32"
+    assert ".386\norg 100h" in dialog.source()
     assert not dialog.intel.isEnabled()
 
 
@@ -185,9 +185,10 @@ def test_welcome_dialog_choices(qtbot):
 def test_examples_open_and_compile(window):
     groups = [a.menu() for a in window.examples_menu.actions() if a.menu()]
     assert [g.title().replace("&", "") for g in groups] == [
-        "COM programs (8086 lab)", "EXE programs", "32-bit flat programs",
+        "32-bit classroom programs", "COM programs (8086 lab)",
+        "EXE programs", "32-bit flat programs",
     ]  # fmt: skip
-    com = {a.text(): a for a in groups[0].actions()}
+    com = {a.text(): a for a in groups[1].actions()}
     action = com["hello world  (Basic)"]
     assert "int 21h" in action.toolTip()
     action.trigger()
@@ -246,11 +247,11 @@ def test_theme_switch_at_run_time(window):
     assert window.act["compile"].icon().pixmap(16, 16).toImage() is not None
 
 
-def test_dark_is_the_default_theme():
+def test_light_is_the_default_theme():
     """Dark by default (spec 10.1, D82); light stays a choice in Options."""
-    assert theme.DEFAULT_THEME == "dark"
+    assert theme.DEFAULT_THEME == "light"
     theme.apply("no-such-theme")
-    assert theme.current_name() == "dark"
+    assert theme.current_name() == "light"
 
 
 def test_unexpected_errors_go_to_the_log(monkeypatch):

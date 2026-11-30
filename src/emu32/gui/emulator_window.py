@@ -35,6 +35,7 @@ from emu32 import PRODUCT_NAME
 from emu32.assembler import AssemblyError
 from emu32.emulator import StopReason
 from emu32.emulator.core import FPU_STATUS
+from emu32.emulator.flags import FLAG_BITS
 from emu32.gui import settings, theme
 from emu32.gui.cpu_view import CpuStructureWindow
 from emu32.gui.dialogs import AboutDialog, looks_like_intel, read_source
@@ -89,6 +90,7 @@ class EmulatorWindow(QMainWindow):
         self.source_provider: Callable[[], str] | None = None
         self.file_path: Path | None = None
         self.title = ""
+        self.queued_input = ""
         self.before_registers: dict[str, int] = {}
         self.before_flags: dict[str, int] = {}
         self.dirty = False
@@ -207,6 +209,10 @@ class EmulatorWindow(QMainWindow):
             "step_over": self._action("Step &over", lambda: self.command("step_over"), "F10"),
             "step_back": self._action("Step &back", self.step_back, "Shift+F8"),
             "run": self._action("&Run", lambda: self.command("run"), "F9"),
+            "run_to_cursor": self._action(
+                "Run to &cursor", lambda: self.command("run_to_cursor"), "Ctrl+F8"
+            ),
+            "save_trace": self._action("Save &trace...", self.save_trace),
             "stop": self._action("S&top", self.stop, "Esc"),
             "breakpoint": self._action("Toggle &breakpoint", self.toggle_breakpoint_here, "Ctrl+B"),
             "go_to": self._action("&Go to address...", self.focus_address, "Ctrl+G"),
@@ -225,6 +231,9 @@ class EmulatorWindow(QMainWindow):
             "visual_studio": self._action(
                 "Coming from &Visual Studio", lambda: show_help(self, "visual_studio")
             ),
+            "classroom": self._action(
+                "Writing classroom programs", lambda: show_help(self, "classroom")
+            ),
         }
         self.act["zoom_in"].setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         upper = QAction("&Uppercase mnemonics", self)
@@ -236,6 +245,11 @@ class EmulatorWindow(QMainWindow):
         projector.setShortcut(QKeySequence("Ctrl+Shift+P"))
         projector.toggled.connect(self.set_projector)
         self.act["projector"] = projector
+        trace = QAction("Record Run trace", self)
+        trace.setCheckable(True)
+        trace.setToolTip("Record each step during Run. Large runs are slower in this mode.")
+        self.act["record_trace"] = trace
+        self.act["clear_trace"] = self._action("Clear trace", self.clear_trace)
 
     def _build_menus(self) -> None:
         a, bar = self.act, self.menuBar()
@@ -245,15 +259,33 @@ class EmulatorWindow(QMainWindow):
         file_menu.addAction(a["close"])
         bar.addMenu("Ma&th").addActions([a["calculator"], a["converter"], a["ascii"]])
         bar.addMenu("&Debug").addActions(
-            [a["step"], a["step_over"], a["step_back"], a["run"], a["stop"], a["breakpoint"],
-             a["go_to"]]
-        )  # fmt: skip
+            [
+                a["step"],
+                a["step_over"],
+                a["step_back"],
+                a["run"],
+                a["run_to_cursor"],
+                a["stop"],
+                a["breakpoint"],
+                a["go_to"],
+                a["save_trace"],
+                a["record_trace"],
+                a["clear_trace"],
+            ]
+        )
         self.view_menu = bar.addMenu("&View")
         for title in ("E&xternal", "Virtual &devices", "Virtual d&rive"):
             reserved = bar.addMenu(title)
             reserved.setEnabled(False)
         bar.addMenu("&Help").addActions(
-            [a["quickstart"], a["syntax"], a["instructions"], a["visual_studio"], a["about"]]
+            [
+                a["quickstart"],
+                a["syntax"],
+                a["instructions"],
+                a["visual_studio"],
+                a["classroom"],
+                a["about"],
+            ]
         )
 
     def _build_controls(self) -> None:
@@ -363,10 +395,13 @@ class EmulatorWindow(QMainWindow):
         self.runner.output.connect(self._output)
         self.runner.waiting.connect(self._waiting)
         self.screen.submitted.connect(lambda text: self.session.console.feed(text + "\n"))
+        self.screen.queued.connect(self.queue_input)
+        self.screen.clear_requested.connect(self.clear_screen)
         self.screen.typed.connect(self.session_feed)
         self.registers.show_32.setChecked(settings.get_bool("show_32bit", False))
         self.registers.show_32.toggled.connect(lambda on: settings.put("show_32bit", on))
         self.registers.edit_requested.connect(self.edit_register)
+        self.flags.edit_requested.connect(self.edit_flag)
         self.address_box.returnPressed.connect(self.show_address)
         self.disassembly_view.doubleClicked.connect(self._disassembly_double_clicked)
         self.source.breakpoints_changed.connect(self._source_breakpoints_changed)
@@ -399,6 +434,7 @@ class EmulatorWindow(QMainWindow):
             if line not in self.session.breakpoint_lines:
                 self.session.toggle_breakpoint(line)
         self.title = title or "program"
+        self.queued_input = ""
         self.setWindowTitle(f"{self.title} - {PRODUCT_NAME} emulator")
         self.source.set_source(source, self.session.breakpoint_lines)
         self.screen.set_text("")
@@ -460,6 +496,7 @@ class EmulatorWindow(QMainWindow):
         except AssemblyError as error:
             self._show_assembly_errors(error)
             return
+        self.session.console.feed(self.queued_input)
         self.source.set_source(source, self.session.breakpoint_lines)
         self.screen.set_text("")
         self.vars.reset()
@@ -470,6 +507,7 @@ class EmulatorWindow(QMainWindow):
         if self.runner.busy or self.session.program is None:
             return
         self.session.reset()
+        self.session.console.feed(self.queued_input)
         self.screen.set_text("")
         self.vars.reset()
         self.fpu.reset()
@@ -485,7 +523,10 @@ class EmulatorWindow(QMainWindow):
             self.before_registers = self.session.emulator.registers()
             self.before_flags = self.session.emulator.flags()
         delay = self.delay.value() if name == "run" else 0
-        if self.runner.start(name, delay):
+        if name == "run" and self.act["record_trace"].isChecked():
+            name = "run_trace"
+        line = self.source.current_line() if name == "run_to_cursor" else 0
+        if self.runner.start(name, delay, line=line):
             self._set_busy(True)
 
     def step_back(self) -> None:
@@ -522,10 +563,24 @@ class EmulatorWindow(QMainWindow):
 
     def _set_busy(self, busy: bool) -> None:
         loaded = self.session.program is not None
-        for key in ("load", "reload", "reset", "step", "step_over", "step_back", "run"):
+        for key in (
+            "load",
+            "reload",
+            "reset",
+            "step",
+            "step_over",
+            "step_back",
+            "run",
+            "run_to_cursor",
+            "save_trace",
+        ):
             self.act[key].setEnabled(not busy and (loaded or key == "load"))
         self.act["load"].setEnabled(not busy)
         self.act["stop"].setEnabled(busy)
+        self.act["breakpoint"].setEnabled(not busy and loaded)
+        self.act["clear_trace"].setEnabled(not busy)
+        self.act["record_trace"].setEnabled(not busy)
+        self.screen.clear_button.setEnabled(not busy)
         for key, button in self.buttons.items():
             button.setEnabled(self.act[key].isEnabled())
         self.bottom_buttons["Reset"].setEnabled(self.act["reset"].isEnabled())
@@ -717,7 +772,49 @@ class EmulatorWindow(QMainWindow):
         self.session.set_register(name, value)
         self.refresh()
 
+    def edit_flag(self, name: str) -> None:
+        if self.runner.busy or self.session.program is None:
+            return
+        self.before_flags = self.session.emulator.flags()
+        register = self.mode.flags_register
+        value = self.session.emulator.register(register) ^ (1 << FLAG_BITS[name])
+        self.session.set_register(register, value)
+        self.refresh()
+
+    def queue_input(self, text: str) -> None:
+        self.queued_input += text
+        self.session.console.feed(text)
+
+    def clear_screen(self) -> None:
+        if self.runner.busy:
+            return
+        self.session.history.clear()
+        self.session.console.clear_output()
+        self.screen.set_text("")
+        self.screen.show_screen(self.session.console.screen)
+
+    def clear_trace(self) -> None:
+        if not self.runner.busy:
+            self.session.trace.clear()
+            self.refresh()
+
+    def save_trace(self) -> None:
+        if self.runner.busy or self.session.program is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save trace", "emu32-trace.txt", "Text (*.txt)")
+        if not path:
+            return
+        registers = self.session.emulator.registers()
+        rows = [f"{name}={value:08X}" for name, value in registers.items()]
+        rows.extend(self.aux.trace.item(i).text() for i in range(self.aux.trace.count()))
+        try:
+            Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
+        except OSError as error:
+            QMessageBox.warning(self, "Save trace", str(error))
+
     def _toggle_line(self, line: int) -> None:
+        if self.runner.busy:
+            return
         self.session.toggle_breakpoint(line)
         self.source.sync_breakpoints(self.session.breakpoint_lines)
         self.refresh()
@@ -733,6 +830,9 @@ class EmulatorWindow(QMainWindow):
             self._toggle_line(line)
 
     def _source_breakpoints_changed(self) -> None:
+        if self.runner.busy:
+            self.source.sync_breakpoints(self.session.breakpoint_lines)
+            return
         wanted = set(self.source.breakpoint_lines())
         for line in wanted ^ set(self.session.breakpoint_lines):
             self.session.toggle_breakpoint(line)

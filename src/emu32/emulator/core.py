@@ -172,15 +172,17 @@ class Emulator:
         entry: int | None = None,
         code_base: int | None = None,
         data_base: int | None = None,
+        instruction_addresses: tuple[int, ...] | None = None,
     ) -> None:
         """Load a program. A 16-bit model takes the bases from the assembled program;
         the flat model has fixed code and data regions."""
         mode = self.mode
-        if mode.is_16bit:
+        if mode.is_16bit or mode.inline_image:
             code_base = mode.image_base if code_base is None else code_base
             data_base = code_base + len(code) if data_base is None else data_base
             end = max(code_base + len(code), data_base + len(data))
-            if end > mode.stack_top - 0x100:
+            image_end = mode.region("code").end if mode.key == "org32" else mode.stack_top
+            if min(code_base, data_base) < 0 or end > image_end - 0x100:
                 raise EmulatorError(
                     f"the program needs {end:,} bytes; a {mode.label} program and its stack "
                     "must fit in 64 KB"
@@ -200,11 +202,18 @@ class Emulator:
         self._block_starts.clear()
         # HLT ends the program. A one-address hook on each HLT notices it in fast runs too,
         # where no block hook is there to say how a chunk ended.
-        self._hlt_addresses = [
-            address
-            for address, _size, mnemonic, _ops in self._cs.disasm_lite(code, code_base)
-            if mnemonic == "hlt"
-        ]
+        if instruction_addresses is None:
+            self._hlt_addresses = [
+                address
+                for address, _size, mnemonic, _ops in self._cs.disasm_lite(code, code_base)
+                if mnemonic == "hlt"
+            ]
+        else:
+            self._hlt_addresses = [
+                address
+                for address in instruction_addresses
+                if code[address - code_base : address - code_base + 1] == b"\xf4"
+            ]
         self._new_engine()
         uc = self.uc
         uc.mem_write(code_base, code)
@@ -453,11 +462,14 @@ class Emulator:
     # Hooks
 
     def _on_hlt(self, uc: unicorn.Uc, address: int, size: int, _data: object) -> None:
-        self._halt_at = address  # Unicorn stops right after the HLT itself
+        if bytes(uc.mem_read(address, 1)) == b"\xf4":
+            self._halt_at = address  # Unicorn stops right after the HLT itself
 
     def _on_block(self, uc: unicorn.Uc, address: int, size: int, _data: object) -> None:
         key = (address, size)
         starts = self._block_starts.get(key)
+        if self.mode.inline_image:
+            starts = None  # interleaved writable code and data can change after a step
         if starts is None:
             # ponytail: cache assumes code never changes; holds because code regions are
             # read-only. Clear the cache on writes if self-modifying code is ever allowed.

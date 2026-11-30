@@ -26,7 +26,7 @@ def handle_int21(emu: Emulator, console: Console) -> None:
     function = emu.register("AH")
     # EIP already points past `int 21h`; errors and retries refer to the int itself.
     here = emu.register("EIP") - INT_INSTRUCTION_SIZE
-    pointer = "DX" if emu.mode.is_16bit else "EDX"  # every segment is 0 in COM and EXE
+    pointer = "DX" if emu.mode.is_16bit or emu.mode.key == "org32" else "EDX"
     try:
         if function == 0x01:
             char = console.read_char()

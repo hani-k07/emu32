@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Forge32
+Name=emu32
 Comment=Learn 32-bit x86 assembly by stepping through programs
-Exec=forge32 %f
-Icon=forge32
+Exec=emu32 %f
+Icon=emu32
 Terminal=false
 Categories=Development;Education;

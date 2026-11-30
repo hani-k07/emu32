@@ -1,48 +1,55 @@
 # Security policy
 
-Forge32 runs offline. It has no telemetry, update client, or remote crash reporting.
+emu32 runs offline, with no telemetry, update client, analytics, or remote crash reporting.
 
-## Guest execution
+## Guest boundary
 
-Unicorn simulates the CPU and maps a fixed amount of guest memory. The flat IA-32 model
-maps 64 KiB each for code and data, a 1 MiB stack, and two 4 KiB service pages. Existing
-COM and EXE programs use a 64 KiB real-mode map. Unmapped accesses stop the guest with
-a debugger error. Guest read ranges and service write permissions are checked before
-calling the native binding.
-DOS, BIOS, and library calls use local simulated services. Guest assembly has no API
-for host files, sockets, or process creation.
+The primary .386 / org 100h model uses a fixed 64 KiB guest image, a separate 1 MiB
+stack, and two 4 KiB service pages. Code and inline variables share the image, which
+is writable and executable. Programs can change their guest memory. Guest addresses
+cannot name host Python memory or native pointers.
 
-Run and Step Over execute on a Qt worker. Run defaults to 100 million instructions and
-reports when the program did not terminate within the budget. This is an instruction
-budget. An input prompt can intentionally wait until the user responds or presses Stop.
-The assembler caps source size, data allocation, and macro expansion. The Output tab
-retains the first 256 Ki characters and a truncation marker, while the simulated screen
-keeps updating. Recovery reads only numbered backups and confirms the destination on
-the first save. If some backups cannot be loaded, Forge32 keeps the recovery files in
-a separate directory. Local file checks reject existing symlinks and reparse points. They do
-not defend against a concurrent same-user replacement of a checked path.
+Unicorn executes guest instructions. DOS/BIOS interrupts and Irvine-style helpers
+use simulated services. Guest code has no supported operation for opening host files,
+network sockets, or host processes. Unknown services stop with a debugger error.
+Guest service memory ranges are checked before the native binding allocates a buffer.
 
-## Native code and releases
+## Resource and input controls
 
-Unicorn, Keystone, and Capstone share the Forge32 process. A defect in a native dependency
-can crash or compromise that process. The fixed guest maps and instruction budget are
-teaching safeguards and do not provide operating-system isolation for hostile workloads.
+Run and Step Over have instruction budgets and execute on a Qt worker. The default
+limit is 100 million instructions and can be changed in Options. A program that does
+not finish within its budget stops with a clear message. Keyboard input can wait
+until the user supplies input or presses Stop.
 
-Source code is public. Frozen builds use optimized bytecode and a release bootloader.
-Linux builds strip native symbols. The Windows build uses release DLLs and excludes
-separate debug symbol files. These choices reduce packaging overhead and debugging
-metadata. They do not prevent inspection or decompilation. CI downloads dependencies and
-publishes builds. Running and installing the application does not require a network.
+Assembly input, data allocation and macro expansion have limits. The Output tab keeps
+the first 256 Ki characters and a truncation marker. Console undo data has a 2 Mi-character
+budget, retaining the most recent entry when necessary. Trace retention is 100 records
+and worker trace notifications are throttled.
 
-## Supported versions
+Source reads accept bounded local regular files and reject link/reparse paths and
+parent-directory components. Recovery checks numbered backups, retains incomplete
+recovery sets, and confirms a recovered draft's first save destination. A concurrent
+same-user replacement between a path check and file open remains possible.
 
-Only the latest release receives fixes. Please update before reporting a problem.
+## Native libraries and public releases
 
-## Reporting a vulnerability
+Unicorn, Keystone and Capstone run in the desktop process. A native dependency defect
+can crash or compromise that process. OS process isolation for those engines remains
+a separate design decision. Instruction limits and guest maps do not guarantee
+containment of defects in native libraries.
 
-Please do not open a public issue for a security problem. Use GitHub's private report
-instead: open the **Security** tab of this repository and choose **Report a vulnerability**.
+The source is public under GPL-2.0-or-later. Optimized bytecode, release bootloaders,
+and stripped Linux symbols reduce release metadata. The Windows launcher has no
+COFF symbols or separate debug-symbol files. Builds can still be inspected.
+No secret, key or registration service is needed to run emu32.
 
-Include the Forge32 version (Help > About), your operating system, and the smallest program
-or file that shows the problem. You will get a reply as soon as the maintainer can read it,
-and a fix is released as a normal version with a note in [CHANGELOG.md](CHANGELOG.md).
+CI downloads build dependencies and publishes artifacts. The installed application
+runs without a network connection. Proposed branding terms are recorded in
+[DECISIONS.md](DECISIONS.md) for maintainer approval.
+
+## Reporting
+
+The latest release receives fixes. Report a security issue through this repository's
+Security tab using Report a vulnerability. Include the version from Help > About,
+your operating system, and a small source program or file reproducing the issue.
+Use the private report for security issues and the public issue tracker for ordinary bugs.

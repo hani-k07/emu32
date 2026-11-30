@@ -1,6 +1,6 @@
 # Differences and unsupported constructs
 
-Forge32 has its own assembler and runtime. This page lists
+emu32 has its own assembler and runtime. This page lists
 what it does differently and what it does not accept. When the assembler meets one of the
 unsupported constructs below, it stops with a message that names the construct and, where
 there is one, the supported form.
@@ -40,7 +40,7 @@ there is one, the supported form.
 | `EXTERN`, `EXTERNDEF`: a program split over several source files | put every procedure in one file |
 | `PROC C` and other calling conventions | procedures always use stdcall: they remove their own arguments |
 | library procedures `WriteStackFrame`, `MsgBox`, `GetMaxXY` and file procedures | not provided |
-| `WriteFloat` output | Forge32 format, `+1.2345000E+001` (eight significant digits) |
+| `WriteFloat` output | emu32 format, `+1.2345000E+001` (eight significant digits) |
 | `INCLUDE` of files other than `Irvine32.inc` and `Macros.inc` | not supported |
 | jumps to `$+n` or `$-n` | put a label at the target (`jmp $` alone works) |
 | non-ASCII characters in strings | not supported |
@@ -57,15 +57,15 @@ there is one, the supported form.
 ## Console services
 
 - `int 21h` supports functions 01h, 02h, 06h, 07h, 08h, 09h, 0Ah, 2Ah, 2Ch and 4Ch as in
-  DOS, plus 40h, which in Forge32 prints EDX as a signed decimal (in DOS, 40h writes to a
+  DOS, plus 40h, which in emu32 prints EDX as a signed decimal (in DOS, 40h writes to a
   file). `int 10h` supports 00h, 02h, 03h, 06h, 09h, 0Eh and 13h, `int 16h` 00h and 01h,
   and `int 20h` ends the program. Other functions stop the program with "int XXh function YYh is not supported
   yet".
 - Text typed into the Screen window has no key positions; `int 16h` gives each character
   the US-keyboard scan code of the key that types it, or 0.
-- The library routines are Forge32 implementations of the commonly used console
+- The library routines are emu32 implementations of the commonly used console
   routines. Details such as how `ReadInt` reports invalid input may differ from other
-  libraries. Forge32 sets OF=1 and returns 0.
+  libraries. emu32 sets OF=1 and returns 0.
 - Carriage returns are not shown; a line feed starts a new line.
 - `SetTextColor` controls subsequent text colors and `Gotoxy` positions the simulated
   cursor. `Clrscr` clears the simulated screen.

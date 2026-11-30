@@ -1,6 +1,24 @@
-"""Starting points for a new file (spec 9.2, 12.1). COM is the default (D80)."""
+"""Starting points for a new source file."""
 
-COM = """; Forge32 COM program
+ORG32 = """; emu32 classroom program
+.386
+org 100h
+
+mov ecx, 5
+mov eax, 0
+
+again:
+    add eax, ecx
+    loop again
+
+ret
+
+NUM1   DD 12345678H
+NUM2   DD 87654321H
+RESULT DD ?
+"""
+
+COM = """; emu32 COM program
 ; Code starts at offset 100h. End the program with ret.
 
 org 100h
@@ -10,7 +28,7 @@ org 100h
 ret
 """
 
-EXE = """; Forge32 EXE program
+EXE = """; emu32 EXE program
 .model small
 .stack 100h
 
@@ -140,6 +158,8 @@ _start:
 """
 
 TEMPLATES = {
+    ("org32", False): ORG32,
+    ("org32", True): ORG32,
     # COM and EXE programs are MASM style only; the dialog turns the Intel box off for them.
     ("com", False): COM,
     ("com", True): COM,

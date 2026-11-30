@@ -1,31 +1,38 @@
-﻿<img src="docs/images/logo.svg" alt="" width="72">
+<img src="docs/images/logo.svg" alt="emu32 chip and anvil logo" width="72">
 
-# Forge32
+# **emu32**
 
-**Learn 32-bit x86 assembly by watching it run.**
+Learn 32-bit assembly with the classic org 100h classroom workflow.
 
-## What is Forge32?
+## What is emu32?
 
-Forge32 is an open-source desktop emulator for students and instructors in computer
-organization and assembly courses. Write and assemble source in the editor, then
-watch registers, flags, and memory as each instruction runs. It supports flat 32-bit
-IA-32 and common MASM/Irvine32 course programs. If you learned with EMU8086, you can
-also open familiar `org 100h` COM lab sources in the existing real-mode model.
+emu32 is an offline desktop tool for students learning computer organization and assembly.
+Write a short program beginning with `.386` and `org 100h`, then compile and step
+through it while inspecting registers, flags, memory, and the stack. The familiar
+EMU8086-style source structure works with full EAX-family registers and 32-bit
+arithmetic, loop counters, and procedure calls. DOS I/O and built-in Irvine-style
+helpers are available inside the same program, with a plain RET at the end.
 
 ## Screenshots
 
-![Forge32 editor with the sum-array example and a successful compile](docs/images/forge32-editor.png)
+![emu32 light editor with an ORG classroom program](docs/images/emu32-editor.png)
 
-![Forge32 debugger with registers, memory, source, and flags at a breakpoint](docs/images/forge32-debugger.png)
+![emu32 debugger showing registers, source, flags and memory](docs/images/emu32-debugger.png)
 
 ## Features
 
-- Flat 32-bit x86 execution and familiar EMU8086-style syntax for existing COM labs.
-- MASM directives, Irvine32 console routines, and built-in examples.
-- Single step, Step Over, Run, breakpoints, Reset, and Step Back.
-- Registers, flags, memory, stack, disassembly, FPU, and simulated screen views.
-- Simulated execution with fixed guest memory and a configurable instruction budget.
-- Fully offline on Windows and Linux.
+- `.386` and `org 100h`, inline DB/DW/DD variables, labels, CALL/RET, and stack arguments.
+- EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP, EIP and EFLAGS, with 16-bit and byte aliases.
+- MOV, LEA, 8/16/32-bit ADD/SUB, ADC/SBB, carry/overflow flags, and Boolean operations.
+- Conditional jumps, nested loops, LOOP/LOOPE/LOOPNE, and recursive procedures.
+- 1D/2D arrays, scaled indexing, shifts/rotates, MUL/IMUL and DIV/IDIV.
+- MOVSB/MOVSW/MOVSD, CMPS and SCAS, with REP/REPE/REPNE.
+- Simulated DOS character/string I/O and callable WriteString, WriteInt, WriteDec,
+  WriteChar, ReadInt, ReadString, Crlf, and other classroom helpers.
+- Single step, Step over, Run to cursor, breakpoints, Step back, and optional Run tracing.
+- Queued input scripts, editable flags, trace export, and source diagnostics.
+- Bright light theme, detachable panels, autosave recovery, and bundled offline help.
+- Fixed guest memory, instruction budgets, worker execution, and Windows/Linux packages.
 
 ## Installation
 
@@ -37,14 +44,14 @@ download filename. The installer and portable executable retain their original f
 Replace `<version>` with the downloaded version before running these commands.
 
 ```powershell
-Expand-Archive -LiteralPath '.\Forge32-<version>-windows.zip' -DestinationPath '.\Forge32'
-Start-Process -FilePath '.\Forge32\emu32-setup.exe'
+Expand-Archive -LiteralPath '.\emu32-<version>-windows.zip' -DestinationPath '.\emu32'
+Start-Process -FilePath '.\emu32\emu32-setup.exe'
 ```
 
 To run without installing, use the portable executable from the same ZIP.
 
 ```powershell
-.\Forge32\portable\emu32.exe
+.\emu32\portable\emu32.exe
 ```
 
 To run the checkout from source, install Git and Python 3.11 or newer.
@@ -54,7 +61,7 @@ git clone https://github.com/hani-k07/emu32.git
 Set-Location emu32
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\forge32.exe
+.\.venv\Scripts\emu32.exe
 ```
 
 ### Linux
@@ -64,9 +71,9 @@ Download both files from [GitHub Releases](https://github.com/hani-k07/emu32/rel
 The release is built on Ubuntu 24.04.
 
 ```bash
-sha256sum --check 'Forge32-<version>-linux-x86_64.tar.gz.sha256'
-tar -xzf 'Forge32-<version>-linux-x86_64.tar.gz'
-./Forge32/forge32
+sha256sum --check 'emu32-<version>-linux-x86_64.tar.gz.sha256'
+tar -xzf 'emu32-<version>-linux-x86_64.tar.gz'
+./emu32/emu32
 ```
 
 To add a desktop launcher, keep the extracted folder where you intend to run it and
@@ -76,9 +83,9 @@ and back in after creating the user bin directory.
 ```bash
 install -d "$HOME/.local/bin" "$HOME/.local/share/applications" \
   "$HOME/.local/share/icons/hicolor/256x256/apps"
-ln -s "$(realpath Forge32/forge32)" "$HOME/.local/bin/forge32"
-install -m 644 Forge32/forge32.desktop "$HOME/.local/share/applications/forge32.desktop"
-install -m 644 Forge32/forge32.png "$HOME/.local/share/icons/hicolor/256x256/apps/forge32.png"
+ln -s "$(realpath emu32/emu32)" "$HOME/.local/bin/emu32"
+install -m 644 emu32/emu32.desktop "$HOME/.local/share/applications/emu32.desktop"
+install -m 644 emu32/emu32.png "$HOME/.local/share/icons/hicolor/256x256/apps/emu32.png"
 ```
 
 For a source checkout on Ubuntu 24.04, install the Qt system libraries and Python
@@ -93,7 +100,7 @@ git clone https://github.com/hani-k07/emu32.git
 cd emu32
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/forge32
+.venv/bin/emu32
 ```
 
 The installation commands download dependencies. The application runs offline after
@@ -101,95 +108,126 @@ installation.
 
 ## Quick Start
 
-Choose **New**, select **32-bit flat**, replace the template with the program below,
-then select **Compile** and **Emulate**.
+Choose **File > New**, keep **32-bit classroom program** selected, and press OK.
+Paste this program in the editor.
 
 ```asm
-INCLUDE Irvine32.inc
-.code
-main PROC
-    mov eax, 40
-    add eax, 2
-    call WriteDec
-    call Crlf
-    ret
-main ENDP
-END main
-```
-
-Press **Single step** twice. EAX should read `0000002A`. Press **Run** to finish.
-The **Screen** panel should show:
-
-```text
-42
-```
-
-For an existing `org 100h` lab, select **COM** or leave the model on **Auto**.
-
-```asm
+.386
 org 100h
-mov eax, 40
-add eax, 2
+
+mov ecx, 5
+mov eax, 0
+
+again:
+    add eax, ecx
+    loop again
+
 ret
+
+NUM1   DD 12345678H
+NUM2   DD 87654321H
+RESULT DD ?
 ```
 
-Compile, emulate, and step twice. The EAX value is `0000002A` in the 32-bit
-register column. This program has no screen output. COM runs in real mode and
-can use EAX on the simulated 386.
+Press **F5** to Compile, then **Ctrl+F5** to Emulate. Press **F8** to execute one
+instruction or **F9** to Run. At the end EAX is `0000000F` (15), ECX is zero,
+and the program has terminated. This example changes registers and prints no text.
+
+To load a DWORD variable, write `mov eax, NUM1`. To store EAX, write
+`mov RESULT, eax`. Data may appear between instructions if control flow jumps over it.
+
+DOS output and Irvine helpers use the same structure.
+
+```asm
+.386
+org 100h
+
+mov ah, 09h
+mov dx, offset message
+int 21h
+mov eax, 42
+call WriteDec
+call Crlf
+ret
+
+message db 'Answer: $'
+```
+
+The Output tab shows `Answer: 42` followed by a newline. Built-in helpers require no
+external include file or library installation.
 
 ## Usage / Debugger Guide
 
-- **Single step** executes one instruction. **Step Over** in the Debug menu runs
-  through a procedure call and pauses on return or an earlier breakpoint.
-- **Run** continues from IP or EIP. It pauses at a breakpoint or instruction limit.
-  **Stop** pauses a running program or cancels pending keyboard input.
-- Click the margin beside a source line to toggle a **breakpoint**. The **Source**
-  and **Disassembly** panels mark where execution will resume.
-- **Step back** restores state recorded by a single step. **Reset** starts the same
-  program from its entry point.
-- **Registers** shows full and partial register values. **Flags** shows the current
-  status bits and their meanings. Changed values are highlighted after a step.
-- **Memory** shows bytes around an address or named variable. **Stack** follows the
-  stack pointer. **Screen** shows the guest display and accepts simulated input.
-
-For classroom setup and more starter material, see the [instructor guide](docs/classroom.md).
+- **Compile** validates and assembles the current tab. Click a diagnostic to reach its
+  source line and its column when the parser can identify that position.
+- **Emulate** opens the debugger with the compiled program.
+- **Single step** (F8) executes an instruction. **Step over** (F10) runs through a call.
+- **Run** (F9) continues until exit, a breakpoint, a guest error, or the instruction limit.
+  **Stop** (Esc) pauses execution and cancels a pending input wait.
+- **Run to cursor** (Ctrl+F8) stops before the instruction selected in Source.
+- **Step back** (Shift+F8) restores recorded state, consumed input, and cleared output.
+  **Reset** restarts the loaded program. **Reload** recompiles the source.
+- **Registers** shows full values and aliases. Double-click a main register to edit it.
+  **Flags** shows status bits. Double-click a flag while paused to toggle it.
+- **Source** and **Disassembly** track the next instruction. Click a source margin to
+  toggle a breakpoint. IP/EIP is also displayed in the status bar.
+- **Memory** shows bytes at an address or variable. **Stack** follows ESP. **Vars**
+  shows named data. **Debug** lists breakpoints and watch expressions.
+- **Screen** shows simulated text, **Output** provides a copyable transcript, and
+  **Input** queues a script with one response per line. Reset and Reload replay queued
+  scripts. The live Send field supplies a response to the current run.
+- **Aux** lists recent trace records. **Record Run trace** records Run at single-step
+  granularity and runs more slowly. The latest 100 records can be saved with **Save trace**.
+- **CPU** illustrates fetch/decode/execute. **FPU** shows x87 state. Calculator,
+  Converter, ASCII table, and Help are available from the existing menus.
 
 ## Project Structure
 
 ```text
 src/emu32/
-  assembler/   Source parsing, MASM expansion, and machine-code encoding
-  emulator/    Unicorn execution, guest memory access, and step history
-  runtime/     Simulated DOS, BIOS, Irvine32, and console services
-  gui/         PySide6 editor, debugger, and tools
-  examples/    COM, EXE, and flat IA-32 source examples
-  help/        Bundled offline documentation
-  session.py   Assembler and debugger controller
-packaging/     PyInstaller, Windows installer, and Linux desktop entry
-tests/         Emulator, assembly, classroom, and GUI tests
+  assembler/     Source parsing, data layout and machine-code encoding
+  emulator/      Guest execution, memory validation and undo history
+  runtime/       Simulated DOS, BIOS, Irvine helpers and console
+  gui/           PySide6 editor, debugger, theme and original SVG icon
+  examples/org32/ Primary classroom programs
+  help/          Offline student guides
+  session.py     Compilation and debugger controller
+tests/           CPU, parser, debugger, safety, GUI and stress tests
+packaging/       Windows installer, PyInstaller spec and Linux desktop entry
+scripts/         Style, contrast and icon tools
 ```
 
-Read the [architecture](ARCHITECTURE.md) and [session flow](FLOW.md) for details.
+See [ARCHITECTURE.md](ARCHITECTURE.md) and [FLOW.md](FLOW.md).
 
 ## Security & Sandboxing
 
-The guest CPU operates inside fixed simulated memory. Instruction limits bound a run,
-and DOS, BIOS, and Irvine32 services provide simulated I/O. Native engine libraries
-share the desktop process, so guest safeguards do not provide OS-level containment.
-See [SECURITY.md](SECURITY.md) for full details.
+Instructions execute against a simulated CPU and fixed guest mappings. Supported
+interrupts provide simulated services, and an instruction budget stops runaway code.
+Native engine libraries share the desktop process, so their defects can affect the
+application. See [SECURITY.md](SECURITY.md) for the boundaries and resource limits.
+
+## Testing
+
+Install the development dependencies and run the full suite with one command.
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
+
+The suite covers the ORG skeleton, instruction families, recursive procedures, mixed
+DOS/helper I/O, malformed input, memory faults, infinite loops, a 4,000-line program,
+and repeated load/run/reset cycles. Qt tests run offscreen.
 
 ## Roadmap
 
-- Continue verifying IA-32 classroom compatibility and offline packages.
-- Consider process isolation for native engines.
-- Consider new 16-bit work later. Existing COM and EXE compatibility remains available.
-
-See [ROADMAP.md](ROADMAP.md) for scope and decisions that need maintainer approval.
+See [ROADMAP.md](ROADMAP.md) for outstanding platform work, native process isolation,
+and decisions requiring maintainer approval.
 
 ## Contributing
 
-Bug reports, fixes, and original classroom examples are welcome. Follow the local
-test and formatting steps in [CONTRIBUTING.md](CONTRIBUTING.md).
+Original examples, bug reports and fixes are welcome. Follow the formatting and
+verification commands in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

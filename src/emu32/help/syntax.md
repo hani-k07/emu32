@@ -1,6 +1,16 @@
 # Syntax reference
 
-Forge32 accepts the MASM style used in most computer organization courses, and an
+## Primary classroom structure
+
+Start with `.386` and `org 100h`, write instructions, end with `ret`, and declare
+DB/DW/DD variables inline. This selects ORG 32-bit. LOOP uses ECX and CALL/RET use
+32-bit stack values. MOV EAX, name reads a DD variable directly. DOS INT 21h and
+built-in Irvine-style calls can be mixed in this structure. See Writing classroom
+programs for a complete example. No sections, segment setup or PROC wrapper is needed.
+
+The remaining sections also describe existing source compatibility modes.
+
+emu32 accepts the MASM style used in most computer organization courses, and an
 Intel/NASM style (see the end of this page). Upper and lower case mean the same
 thing everywhere except inside strings.
 
@@ -64,7 +74,7 @@ temp    SDWORD -40              ; signed: the Vars window shows it as negative
 | `WORD`, `SWORD` | 2 bytes | `dw` |
 | `DWORD`, `SDWORD` | 4 bytes | `dd` |
 
-`?` means "no particular value" (Forge32 stores 0). Strings may use single or
+`?` means "no particular value" (emu32 stores 0). Strings may use single or
 double quotes.
 
 ## Constants
@@ -161,7 +171,7 @@ AddThree ENDP
     INVOKE AddThree, 1, 2, 3    ; push 3, push 2, push 1, call AddThree
 ```
 
-- Parameters are at `[ebp+8]`, `[ebp+12]`, ... and LOCAL variables below EBP. Forge32
+- Parameters are at `[ebp+8]`, `[ebp+12]`, ... and LOCAL variables below EBP. emu32
   writes the usual entry code (`push ebp`, `mov ebp, esp`, `sub esp, n`, then `push`
   for each `USES` register) and, at each `ret`, the matching exit code ending in
   `ret n`, which removes the arguments (the stdcall convention). Single steps show
@@ -179,7 +189,7 @@ AddThree ENDP
 | EXE | `.model small`, `.data`, `.code`, `mov ax, @data` / `mov ds, ax`, end with `int 21h/4Ch` | the same 64 KB area; `.data` at 100h, code after it |
 | 32-bit flat | `.386` and `.model flat`, or `INCLUDE Irvine32.inc` | code at `00400000` (read-only), data at `00500000`, stack below `00800000` |
 
-Forge32 picks the model from the source: `org` means COM, `.model small` (or tiny,
+emu32 picks the model from the source: `org` means COM, `.model small` (or tiny,
 compact, medium, large) means EXE, `.model flat`, `.386` or `INCLUDE Irvine32.inc` means
 flat. A file with none of these is a COM program. `#make_com#` and `#make_exe#` lines
 choose the model too.
@@ -210,7 +220,7 @@ buffer address goes in DX; in 32-bit flat programs, in EDX.
 | `2Ah` | date: CX = year, DH = month, DL = day, AL = day of the week (0 = Sunday) |
 | `2Ch` | time: CH = hour, CL = minute, DH = second, DL = hundredths |
 | `4Ch` | ends the program; AL is the exit code |
-| `40h` | prints EDX as a signed decimal number (Forge32 only, flat programs; in DOS this function writes to a file) |
+| `40h` | prints EDX as a signed decimal number (emu32 only, flat programs; in DOS this function writes to a file) |
 
 `int 20h` ends the program too.
 

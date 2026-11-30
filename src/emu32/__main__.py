@@ -12,7 +12,7 @@ def forbid_network() -> list[str]:
 
     def refuse(*args, **kwargs):
         attempts.append(repr(args[1:] if args and isinstance(args[0], socket.socket) else args))
-        raise OSError("Forge32 works offline; a network connection was attempted")
+        raise OSError("emu32 works offline; a network connection was attempted")
 
     socket.socket.connect = refuse
     socket.socket.connect_ex = refuse
@@ -49,11 +49,12 @@ def self_test() -> int:
 
         # One COM and one 32-bit example; the list also proves every folder was packaged.
         groups = {example.group for example in examples()}
-        if groups != {"com", "exe", "flat"}:
+        if groups != {"org32", "com", "exe", "flat"}:
             write_log(f"self-test: example folders found: {sorted(groups)}")
             return 1
         folder = resources.files("emu32") / "examples"
         for name, expected in (
+            ("org32/array_sum.asm", "150\n"),
             ("com/sum_array.asm", "Sum: 100"),
             ("flat/sum_array.asm", "Sum: 100\n"),
         ):
@@ -113,7 +114,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("emu32")
     app.setApplicationDisplayName(PRODUCT_NAME)
-    app.setDesktopFileName("forge32")
+    app.setDesktopFileName("emu32")
     app.setWindowIcon(app_icon())
     install_excepthook()
     theme.apply(settings.get_str("theme", theme.DEFAULT_THEME))

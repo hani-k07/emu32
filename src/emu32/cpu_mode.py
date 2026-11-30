@@ -1,6 +1,7 @@
-"""Program models: the facts that differ between COM, EXE and flat 32-bit programs.
+"""Program models for the ORG classroom image and existing source formats.
 
 Everything else asks the ProgramModel for these values instead of assuming one layout.
+ORG32 runs 32-bit instructions from 100h with inline code/data and callable I/O helpers.
 COM and EXE programs run on the CPU in 16-bit real mode with all segments at 0: the CPU then
 behaves like an 8086 for `call`, `ret`, `loop`, string instructions and stack frames, and
 the 32-bit registers stay usable, as on a 386 (D81).
@@ -8,7 +9,7 @@ the 32-bit registers stay usable, as on a 386 (D81).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import capstone
 import keystone
@@ -68,13 +69,19 @@ class ProgramModel:
 
     @property
     def label(self) -> str:
-        return {"com": "COM", "exe": "EXE"}.get(self.key, "Flat 32-bit")
+        return {"com": "COM", "exe": "EXE", "org32": "ORG 32-bit"}.get(self.key, "Flat 32-bit")
+
+    @property
+    def inline_image(self) -> bool:
+        return self.key in ("com", "org32")
 
     @property
     def is_16bit(self) -> bool:
         return self.bits == 16
 
     def region(self, name: str) -> Region:
+        if name == "data" and self.key == "org32":
+            name = "code"
         for region in self.regions:
             if region.name == name:
                 return region
@@ -124,6 +131,15 @@ MODE32 = ProgramModel(
     ),
 )
 FLAT_MODEL = MODE32
+ORG32_MODEL = replace(
+    MODE32,
+    name="ORG 32-bit",
+    key="org32",
+    regions=(
+        Region("code", 0, 0x1_0000, READ | WRITE | EXEC),
+        *tuple(region for region in MODE32.regions if region.name not in ("code", "data")),
+    ),
+)
 CpuMode = ProgramModel  # the earlier name, still used across the code
 
 
@@ -190,4 +206,4 @@ def _model_16(key: str) -> ProgramModel:
 
 COM_MODEL = _model_16("com")
 EXE_MODEL = _model_16("exe")
-MODELS = {"com": COM_MODEL, "exe": EXE_MODEL, "flat": FLAT_MODEL}
+MODELS = {"org32": ORG32_MODEL, "com": COM_MODEL, "exe": EXE_MODEL, "flat": FLAT_MODEL}

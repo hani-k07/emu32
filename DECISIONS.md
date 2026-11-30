@@ -1,5 +1,49 @@
 # Engineering decisions
 
+## 2026-11-30 — Primary .386 / org 100h classroom model
+
+The latest specification requires the familiar ORG source structure with 32-bit
+registers, loop counters and stack frames. Add ORG32_MODEL using Unicorn's 32-bit
+instruction semantics at guest address 100h. Code and inline data share a bounded
+64 KiB image, while the stack and simulated helper stubs have separate mappings.
+This avoids prefix-dependent 16-bit LOOP/CALL behavior and makes CALL WriteDec and
+DOS INT 21h available in the same source file. No guest OS setup is required.
+
+The shared image is writable and executable because code and data may be interleaved.
+Fresh block decoding handles mutable images. Keeping separate code/data pages would
+change variable addresses and conflict with inline declarations. The fixed guest map
+and service validation remain in force.
+
+Use the exact requested structure in New, the main guide, and the primary example
+group. Existing import modes are retained pending the owner's answer about the brief's
+conflicting exclusive-syntax and no-regression requirements.
+
+The latest brief requests the footer text Created by UaK. Use that text in the light
+editor and regenerate screenshots from the actual application.
+
+## 2026-11-30 — Classroom compatibility and restored emu32 branding
+
+Use the supplied EMU386 Classroom source to compare working features and example
+behavior. Implement the missing workflows in the existing Qt and Unicorn design.
+The six supplied examples now execute without source changes. Flat programs without
+an END target or main/_start entry begin at the first instruction, preserving the
+setup before loop and procedure labels. Existing explicit entry points retain priority.
+
+Keep the fast default Run path and offer per-step trace recording through an explicit
+Debug option. UI notifications are throttled and console undo data has a 2 Mi-character
+budget. The latest trace retains 100 records. Multiline Input scripts replay on Reset
+and Reload, while live replies belong to the current run. Breakpoint editing is blocked
+during execution to keep temporary Run to Cursor hooks consistent.
+
+The owner requested the emu32 name and `by UnK` credit. Apply them to the interface,
+README, distribution names, shortcuts and current docs. Earlier dated audit records
+remain point-in-time evidence.
+
+The owner requested the bright appearance shown in their reference screenshot. Make
+the existing light palette the default and use it for the README screenshots. Its white
+surfaces, pale blue headers, syntax colors, and yellow change highlights already match
+that request. Options continues to save the selected theme.
+
 Earlier decisions are recorded in the [historical engineering log](docs/decisions.md).
 
 ## 2026-11-30 — Bound work at the guest boundary
@@ -36,12 +80,12 @@ review before any license change. The alternative is a separate statement agains
 misrepresentation of official builds, pending the maintainers’ approval.
 [GNU GPL version 2, section 6](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
-Proposed wording for review: “Forge32 is created by Kareemullah and Umar. You may share
+Proposed wording for review: “emu32 is created by Kareemullah and Umar. You may share
 and modify the software under GPL-2.0-or-later. Describe modified builds accurately and
-avoid presenting them as official Forge32 releases. The software license governs your
+avoid presenting them as official emu32 releases. The software license governs your
 right to share and modify the software.”
 
-## 2026-11-30 — Apply Forge32 branding in the existing interface
+## 2026-11-30 — Apply emu32 branding in the existing interface
 
 Use an anvil silhouette inside a chip outline. The original SVG uses three colors and
 keeps the wordmark separate so the mark reads at 16 pixels. Render app and packaging

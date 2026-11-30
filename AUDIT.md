@@ -1,4 +1,24 @@
-# Forge32 baseline audit
+# emu32 audit snapshots
+
+## 2026-11-30 — ORG classroom structure follow-up
+
+The earlier COM path accepted inline data and extended registers, but its CPU still
+used 16-bit default instruction, loop and stack semantics. DOS services were present,
+while built-in Irvine routines were attached only to flat programs. The default New
+template and the student guide therefore did not express the requested primary model.
+
+Add a dedicated ORG32 model selected by .386 plus org 100h. It starts at 100h,
+executes with 32-bit defaults, keeps inline variable addresses in the image, and
+attaches the DOS and Irvine services together. Update New, primary examples and
+student guides to use this structure. The entry RET returns to an exit stub.
+
+Course verification covers all register widths, carry, direct DD access, mixed DOS
+and helper I/O, recursive stack parameters, 2D arrays, multiply/divide, logic,
+shifts/rotates and REP strings. Safety checks include guest file-service rejection,
+invalid memory, malformed source and an infinite loop. A 4,000-line program and 50
+load/run/reset cycles exercise larger and repeated sessions. These tests cover
+Python allocations and thread counts. Native-library containment remains limited
+by their shared application process.
 
 ## 2026-11-30
 

@@ -1,10 +1,10 @@
 ---
 name: Feature request
-about: An idea that would make Forge32 more useful for learning or teaching
+about: An idea that would make emu32 more useful for learning or teaching
 labels: enhancement
 ---
 
-**What you would like Forge32 to do**
+**What you would like emu32 to do**
 
 **Why it helps** (for example, which course topic or lab it supports):
 

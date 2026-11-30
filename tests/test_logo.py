@@ -57,7 +57,7 @@ def test_svg_logo_and_banners_are_valid_and_match_the_drawing(qtbot):
     assert root.find(f"{ns}text") is None
     for name in ("light", "dark"):
         banner = ET.fromstring(banner_svg(name))
-        assert banner.find(f".//{ns}text").text == "Forge32"
+        assert banner.find(f".//{ns}text").text == "emu32"
 
 
 def test_wizard_images_have_inno_setup_sizes(qtbot):

@@ -1,9 +1,9 @@
-# Forge32 brand mark
+# emu32 brand mark
 
-![Forge32 chip and anvil mark](images/logo.svg)
+![emu32 chip and anvil mark](images/logo.svg)
 
 The mark combines an anvil with a chip outline. Its three colors stay the same in light
-and dark themes. Keep the Forge32 wordmark separate so the icon is readable at 16 pixels.
+and dark themes. Keep the emu32 wordmark separate so the icon is readable at 16 pixels.
 
 The [architecture](../ARCHITECTURE.md#ui-and-execution-boundaries) lists the SVG source
 and exports. Run the exporter after changing the source.
@@ -17,4 +17,4 @@ python scripts/make_icon.py build/emu32.ico
 python scripts/make_icon.py build/wizard
 ```
 
-The icon is part of Forge32 and is covered by the [project license](../LICENSE).
+The icon is part of emu32 and is covered by the [project license](../LICENSE).

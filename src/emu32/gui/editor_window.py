@@ -62,6 +62,7 @@ def _count(number: int, word: str) -> str:
 
 
 EXAMPLE_GROUPS = (
+    ("org32", "32-bit &classroom programs"),
     ("com", "&COM programs (8086 lab)"),
     ("exe", "&EXE programs"),
     ("flat", "32-bit &flat programs"),
@@ -85,7 +86,7 @@ class Example:
 
 
 def examples() -> list[Example]:
-    """The bundled examples, COM first (spec 12.2)."""
+    """Bundled examples, with the primary classroom model first."""
     found = []
     for group, _title in EXAMPLE_GROUPS:
         folder = resources.files("emu32") / "examples" / group
@@ -236,6 +237,9 @@ class EditorWindow(QMainWindow):
             "visual_studio": self._action(
                 "Coming from &Visual Studio", lambda: show_help(self, "visual_studio")
             ),
+            "classroom": self._action(
+                "Writing classroom programs", lambda: show_help(self, "classroom")
+            ),
             "welcome": self._action("&Welcome window", self.show_welcome),
             "about": self._action(f"&About {PRODUCT_NAME}", self.show_about, icon_name="about"),
         }
@@ -273,7 +277,14 @@ class EditorWindow(QMainWindow):
         bar.addMenu("A&SCII codes").addAction(a["ascii"])
         help_menu = bar.addMenu("&Help")
         help_menu.addActions(
-            [a["tutorial"], a["reference"], a["instructions"], a["visual_studio"], a["welcome"]]
+            [
+                a["tutorial"],
+                a["reference"],
+                a["instructions"],
+                a["visual_studio"],
+                a["classroom"],
+                a["welcome"],
+            ]
         )
         help_menu.addSeparator()
         help_menu.addActions([a["options"], a["about"]])
@@ -315,7 +326,13 @@ class EditorWindow(QMainWindow):
         # Program model (spec 6): Auto follows the source; a choice here overrides it.
         self.model_box = QComboBox()
         self.model_box.setObjectName("model_box")
-        for key, text in (("", "Auto"), ("com", "COM"), ("exe", "EXE"), ("flat", "32-bit flat")):
+        for key, text in (
+            ("", "Auto"),
+            ("org32", "ORG 32-bit"),
+            ("com", "COM"),
+            ("exe", "EXE"),
+            ("flat", "32-bit flat"),
+        ):
             self.model_box.addItem(text, key)
         self.model_box.setToolTip(
             "Program model. Auto picks it from the source: org 100h is COM, "
@@ -627,7 +644,7 @@ class EditorWindow(QMainWindow):
             return None
         doc.set_error_lines(set())
         code_size, data_size = len(program.code), len(program.data)
-        if program.mode.key == "com":  # data sits inside the image; count it as data
+        if program.mode.inline_image:  # data sits inside the image; count it as data
             data_size = sum(size for _address, size in program.data_spans.values())
             code_size -= data_size
         summary = (
