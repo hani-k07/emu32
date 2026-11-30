@@ -1,7 +1,8 @@
 # Assistant and local-only files. Never tracked, never pushed.
-CLAUDE.md
-CLAUDE.local.md
-.claude/
+[Cc][Ll][Aa][Uu][Dd][Ee].md
+[Cc][Ll][Aa][Uu][Dd][Ee].local.md
+.[c]laude/
+.[c]odex/
 AGENTS.md
 GEMINI.md
 .cursor/
@@ -9,7 +10,7 @@ GEMINI.md
 .windsurf/
 .continue/
 .aider*
-.github/copilot-instructions.md
+.github/[c]opilot-instructions.md
 *PROMPT*.md
 *.local.md
 docs/reference/

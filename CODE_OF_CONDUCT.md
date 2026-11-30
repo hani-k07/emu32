@@ -1,6 +1,6 @@
 # Code of conduct
 
-emu32 is made for students and teachers. Everyone who takes part in the project, in issues,
+Forge32 is made for students and teachers. Everyone who takes part in the project, in issues,
 pull requests or anywhere else, is expected to keep it a place where people can learn and
 ask questions without fear.
 

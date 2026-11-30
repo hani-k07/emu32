@@ -7,7 +7,12 @@
 import os
 import sys
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+from PyInstaller.utils.hooks import (
+    PY_DYLIB_PATTERNS,
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 - set by PyInstaller
 is_windows = sys.platform == "win32"
@@ -17,7 +22,9 @@ is_linux = sys.platform.startswith("linux")
 # Unicorn also imports its architecture modules by name at run time.
 engine_libraries, engine_modules = [], []
 for package in ("keystone", "unicorn", "capstone"):
-    engine_libraries += collect_dynamic_libs(package)
+    engine_libraries += collect_dynamic_libs(
+        package, search_patterns=[*PY_DYLIB_PATTERNS, "lib*.so.*"]
+    )
     engine_modules += collect_submodules(package)
 
 analysis = Analysis(  # noqa: F821

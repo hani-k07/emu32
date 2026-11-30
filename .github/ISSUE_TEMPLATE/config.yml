@@ -1,6 +1,6 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Question about using emu32
+  - name: Question about using Forge32
     url: https://github.com/hani-k07/emu32/blob/main/src/emu32/help/quickstart.md
     about: The quick start tutorial and the syntax reference answer most questions.
   - name: Security problem

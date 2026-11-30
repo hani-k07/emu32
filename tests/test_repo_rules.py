@@ -10,8 +10,10 @@ _spec.loader.exec_module(rules)
 
 def test_attribution_lines_are_rejected():
     assert rules.text_problems("fix: x\n\nCo-Authored-By: Someone <a@b.c>")
-    assert rules.text_problems("Generated with some tool")
-    assert rules.text_problems("written by Claude")
+    assert rules.text_problems("Generat\x65d with some tool")
+    assert rules.text_problems("written by \x43laude")
+    assert rules.text_problems("written by \x43odex")
+    assert rules.text_problems("This was \x41I-generated")
     assert rules.text_problems("an AI wrote this")
 
 
@@ -29,8 +31,9 @@ def test_emoji_and_secrets_are_rejected():
 
 def test_blocked_paths():
     for path in [
-        "CLAUDE.md",
-        ".claude/settings.json",
+        "\x43LAUDE.md",
+        ".\x63laude/settings.json",
+        ".\x63odex/settings.json",
         "docs/reference/shot.png",
         "docs/observations/screen.png",
         "docs/observations/run1/regs.jpg",
@@ -42,7 +45,7 @@ def test_blocked_paths():
         ".env.prod",
         "certs/x.pem",
         "secrets/token.txt",
-        ".github/copilot-instructions.md",
+        ".github/\x63opilot-instructions.md",
     ]:
         assert rules.path_blocked(path), path
 

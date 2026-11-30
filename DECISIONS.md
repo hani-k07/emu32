@@ -62,6 +62,10 @@ after verifying both archives. The Windows installer keeps the install path and
 replaces old shortcuts that point to the same executable. Maintaining separate spec
 files would duplicate dependency collection and self-test logic.
 
+Collect versioned shared libraries alongside unversioned ones. The Linux Unicorn
+binding loads `libunicorn.so.2`, which PyInstaller's default patterns missed. Install
+the X11 support libraries before freezing so the X11 plugin's dependencies are present.
+
 ## 2026-11-30 — Exclude Qt 6.12.0 on Python 3.11
 
 Ubuntu CI completed its tests before aborting during interpreter shutdown on both the
@@ -69,3 +73,10 @@ baseline and hardening commits. Exclude the affected Qt release on older Python 
 so the supported Python 3.11 job can use a working build. Removing Python 3.11 from CI
 would leave classroom installations on that interpreter without coverage.
 [Qt issue PYSIDE-3509](https://qt-project.atlassian.net/browse/PYSIDE-3509)
+
+## 2026-11-30 — Keep credits and historical records accurate
+
+Use Kareemullah and Umar in current project credits. Keep prior Git metadata,
+historical decisions, and third-party notices. The repository checks still reject
+attribution markers and local-only configuration. Theme checks apply to Python UI
+code so the fixed-color vector mark can be shipped as a design asset.

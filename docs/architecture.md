@@ -1,4 +1,7 @@
-# Architecture
+# Earlier architecture notes
+
+See the [current architecture](../ARCHITECTURE.md) for Forge32. This page records
+the original flat-model design.
 
 ```
 GUI (PySide6)            Session                 Emulator (Unicorn)
