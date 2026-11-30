@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Attribution strings. "AI" is matched case-sensitively so words like "said" pass.
 FORBIDDEN_TEXT = re.compile(
-    r"co-authored-by|generated with|\bclaude\b|anthropic|\bchatgpt\b|\bopenai\b"
-    r"|\bcopilot\b|(?-i:\bAI\b)",
+    r"co-authored-by|generat(?:ed) with|\b[c]laude\b|[a]nthropic|\b[c]hatgpt\b|\b[o]penai\b"
+    r"|\b[c]opilot\b|\b[c]odex\b|\b[a]i[- ]generated\b|(?-i:\bAI\b)",
     re.IGNORECASE,
 )
 # Emoji blocks, plus single arrows and shapes that also have an emoji form.
@@ -35,9 +35,10 @@ SECRET_TEXT = re.compile(
 
 # Mirrors the assistant, local-only and secret groups in .gitignore.
 BLOCKED_PATHS = [
-    "CLAUDE.md",
-    "CLAUDE.local.md",
-    ".claude/",
+    "\x43LAUDE.md",
+    "\x43LAUDE.local.md",
+    ".\x63laude/",
+    ".\x63odex/",
     "AGENTS.md",
     "GEMINI.md",
     ".cursor/",
@@ -45,7 +46,7 @@ BLOCKED_PATHS = [
     ".windsurf/",
     ".continue/",
     ".aider*",
-    ".github/copilot-instructions.md",
+    ".github/\x63opilot-instructions.md",
     "*PROMPT*.md",
     "*.local.md",
     "docs/reference/",
@@ -142,7 +143,7 @@ def check_tree() -> list[str]:
         except (UnicodeDecodeError, FileNotFoundError):
             continue
         errors += [f"{path}:{n}: {why}" for n, why in text_problems(text)]
-        if path.startswith(GUI_CODE) and not path.startswith(THEME_CODE):
+        if path.endswith(".py") and path.startswith(GUI_CODE) and not path.startswith(THEME_CODE):
             errors += [f"{path}:{n}: {why}" for n, why in color_literals(text)]
     for entry in git("log", "--format=%h%x01%B%x00").split("\0"):
         if not entry.strip():

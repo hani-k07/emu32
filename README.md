@@ -87,7 +87,8 @@ dependencies, then launch from its virtual environment.
 ```bash
 sudo apt-get update
 sudo apt-get install git python3 python3-venv libegl1 libgl1 libxcb-cursor0 \
-  libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
+  libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon0 libxkbcommon-x11-0 \
+  libfontconfig1 libdbus-1-3
 git clone https://github.com/hani-k07/emu32.git
 cd emu32
 python3 -m venv .venv

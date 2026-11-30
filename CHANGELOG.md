@@ -15,6 +15,8 @@ whole semester.
 - Show IP or EIP in the debugger status bar and navigate to known error columns.
 - Add an x86-64 Linux release archive and a frozen-build check in Linux CI.
 - Exclude Qt 6.12.0 on Python 3.11 to avoid an upstream interpreter shutdown crash.
+- Update classroom materials, support templates, and distribution credits for Forge32.
+- Bundle versioned native libraries and X11 dependencies in the Linux package.
 
 ## 0.16.1 (2026-11-24)
 

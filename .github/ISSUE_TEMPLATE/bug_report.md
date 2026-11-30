@@ -4,9 +4,9 @@ about: Something does not work as it should
 labels: bug
 ---
 
-**emu32 version** (Help > About):
+**Forge32 version** (Help > About):
 
-**How emu32 was installed** (installer, portable folder, pip, from source):
+**How Forge32 was installed** (installer, portable folder, pip, from source):
 
 **Operating system**:
 
@@ -20,4 +20,4 @@ labels: bug
 
 ```
 
-**Error details** (if emu32 showed an error, paste the text from "Copy details"):
+**Error details** (if Forge32 showed an error, paste the text from "Copy details"):
