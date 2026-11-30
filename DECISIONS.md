@@ -1,5 +1,17 @@
 # Engineering decisions
 
+## 2026-11-30 — Exact acceptance programs and project copyright
+
+Keep the six programs supplied in the finalization brief as standalone regression
+fixtures. Verify their exact register/memory results and instruction-limit outcome
+without normalizing them into a different source structure. Existing course tests
+continue to cover instruction families, malformed input and repeated sessions.
+
+Add the project copyright for Kareemullah and Umar before the existing GPL text in
+LICENSE. Retain the license document's own copyright and terms verbatim. Replacing
+that legal notice with project names would misidentify the author of the license.
+The proposed extra branding terms still require approval and are not applied here.
+
 ## 2026-11-30 — Primary .386 / org 100h classroom model
 
 The latest specification requires the familiar ORG source structure with 32-bit

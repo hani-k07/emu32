@@ -221,6 +221,7 @@ python -m pytest -q
 The suite covers the ORG skeleton, instruction families, recursive procedures, mixed
 DOS/helper I/O, malformed input, memory faults, infinite loops, a 4,000-line program,
 and repeated load/run/reset cycles. Qt tests run offscreen.
+The six exact acceptance programs are retained in `tests/test_requested_programs.py`.
 
 ## Roadmap
 
