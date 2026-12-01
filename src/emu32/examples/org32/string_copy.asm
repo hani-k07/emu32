@@ -1,6 +1,5 @@
 ; Copy a zero-terminated string with REP MOVSB and print it.
 ; Level: Intermediate
-.386
 org 100h
 
 cld

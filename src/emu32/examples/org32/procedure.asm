@@ -1,6 +1,5 @@
 ; Pass an argument on the 32-bit stack and double it in a procedure.
 ; Level: Intermediate
-.386
 org 100h
 
 push 21

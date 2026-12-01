@@ -1,6 +1,5 @@
 ; Multiply two DWORD variables and store the full result.
 ; Level: Basic
-.386
 org 100h
 
 mov eax, first

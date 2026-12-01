@@ -2,13 +2,13 @@
 
 import pytest
 
+from emu32.cpu_mode import ORG32_MODEL
 from emu32.emulator import StopReason
 from emu32.session import Session
 
 CASES = [
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 mov eax, NUM1
 mov ebx, NUM2
 add eax, ebx
@@ -24,8 +24,7 @@ RESULT DD ?
         id="requested-1",
     ),
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 mov ecx, 5
 mov eax, 0
 again:
@@ -41,8 +40,7 @@ RESULT DD ?
         id="requested-2",
     ),
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 mov esi, offset nums
 mov ecx, 3
 xor eax, eax
@@ -61,8 +59,7 @@ TOTAL DD ?
         id="requested-3",
     ),
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 mov eax, NUM
 test eax, 1
 jz is_even
@@ -81,8 +78,7 @@ RESULT DD ?
         id="requested-4",
     ),
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 mov eax, 21
 push eax
 call DoubleValue
@@ -102,8 +98,7 @@ RESULT DD ?
         id="requested-5",
     ),
     pytest.param(
-        """.386
-org 100h
+        """org 100h
 again:
     jmp again
 ret
@@ -119,6 +114,7 @@ ret
 @pytest.mark.parametrize("source,eax,symbol,value", CASES)
 def test_requested_program(source, eax, symbol, value):
     session = Session(max_steps=10000)
+    session.model_override = ORG32_MODEL
     session.load(source)
     assert session.mode.key == "org32"
     outcome = session.run()

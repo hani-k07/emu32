@@ -1,7 +1,9 @@
 # Contributing to emu32
 
 Report bugs with the version, operating system, smallest source program, and expected
-result. Primary examples use .386, org 100h, instructions, RET, and inline data.
+result. Classroom examples start with org 100h and use instructions, RET, and inline
+data. Select 16-bit or 32-bit in the app; do not put a mode or section directive in a
+new classroom example.
 Keep examples original and include their expected registers, flags, memory or output.
 
 ## Setup and testing
@@ -44,5 +46,5 @@ Run the checks before pushing. Keep pushed history intact.
 ## Attribution and license
 
 emu32 is created by Kareemullah and Umar. Contributions are submitted under the existing
-[GPL-2.0-or-later license](LICENSE) and the project's human attribution terms.
+[GPL-2.0-or-later license](LICENSE). Current project credits name the two creators.
 Retain third-party copyright and license notices for the work they cover.

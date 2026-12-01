@@ -22,7 +22,7 @@ from emu32.assembler import Program, Symbol, assemble
 from emu32.assembler.cleaner import clean_expression
 from emu32.assembler.errors import AsmError
 from emu32.assembler.operands import Scope, apply_operators, evaluate, substitute_names
-from emu32.cpu_mode import FLAT_MODEL, MODE32, CpuMode
+from emu32.cpu_mode import FLAT_MODEL, MODE32, ORG16_MODEL, CpuMode
 from emu32.emulator import Emulator, EmulatorError, MemoryAccess, RunResult, StopReason
 from emu32.emulator.history import DEFAULT_LIMIT, History, HistoryEntry, undo
 from emu32.runtime import Console
@@ -126,7 +126,9 @@ class Session:
             source,
             mode=self.model_override,
             intel_syntax=intel_syntax,
-            externals=routine_addresses(FLAT_MODEL),
+            externals=routine_addresses(
+                ORG16_MODEL if self.model_override is ORG16_MODEL else FLAT_MODEL
+            ),
         )
 
     def load(self, source: str, intel_syntax: bool = False) -> Program:
@@ -451,7 +453,7 @@ class Session:
             base = program.code_base
             # Jump and call targets show as label or routine names instead of addresses.
             names = {hex(address): label for label, address in program.labels.items()}
-            if not self.mode.is_16bit:
+            if not self.mode.is_16bit or self.mode.key == "org16":
                 names |= {
                     hex(address): runtime.library_routines.DISPLAY_NAMES[name]
                     for name, address in routine_addresses(self.mode).items()
@@ -490,8 +492,8 @@ class Session:
         return insn.mnemonic
 
     def _in_library(self, address: int) -> bool:
-        if self.mode.is_16bit:
-            return False  # COM and EXE programs have no library routines
+        if self.mode.is_16bit and self.mode.key != "org16":
+            return False
         return self.mode.region("library_stubs").contains(address)
 
     def _calls_library(self, insn: capstone.CsInsn) -> bool:

@@ -69,11 +69,13 @@ class ProgramModel:
 
     @property
     def label(self) -> str:
-        return {"com": "COM", "exe": "EXE", "org32": "ORG 32-bit"}.get(self.key, "Flat 32-bit")
+        return {"com": "COM", "exe": "EXE", "org16": "16-bit", "org32": "32-bit"}.get(
+            self.key, "Flat 32-bit"
+        )
 
     @property
     def inline_image(self) -> bool:
-        return self.key in ("com", "org32")
+        return self.key in ("com", "org16", "org32")
 
     @property
     def is_16bit(self) -> bool:
@@ -205,5 +207,21 @@ def _model_16(key: str) -> ProgramModel:
 
 
 COM_MODEL = _model_16("com")
+ORG16_MODEL = replace(
+    COM_MODEL,
+    name="ORG 16-bit",
+    key="org16",
+    regions=(
+        Region("memory", 0, 0xE000, READ | WRITE | EXEC),
+        Region("library_stubs", 0xE000, 0x1000, READ | EXEC),
+        Region("stack", 0xF000, 0x1000, READ | WRITE),
+    ),
+)
 EXE_MODEL = _model_16("exe")
-MODELS = {"org32": ORG32_MODEL, "com": COM_MODEL, "exe": EXE_MODEL, "flat": FLAT_MODEL}
+MODELS = {
+    "org16": ORG16_MODEL,
+    "org32": ORG32_MODEL,
+    "com": COM_MODEL,
+    "exe": EXE_MODEL,
+    "flat": FLAT_MODEL,
+}

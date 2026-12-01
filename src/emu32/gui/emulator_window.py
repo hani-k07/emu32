@@ -38,7 +38,7 @@ from emu32.emulator.core import FPU_STATUS
 from emu32.emulator.flags import FLAG_BITS
 from emu32.gui import settings, theme
 from emu32.gui.cpu_view import CpuStructureWindow
-from emu32.gui.dialogs import AboutDialog, looks_like_intel, read_source
+from emu32.gui.dialogs import AboutDialog, read_source
 from emu32.gui.errors import report_exception
 from emu32.gui.help_window import show_help
 from emu32.gui.icons import icon
@@ -474,7 +474,11 @@ class EmulatorWindow(QMainWindow):
             return False
         self.file_path = path
         self.source_provider = None
-        return self.load_source(text, looks_like_intel(text), title=self.file_path.name)
+        from emu32.cpu_mode import MODELS
+
+        key = settings.get_str("program_mode", "org32")
+        model = MODELS[key] if key in ("org16", "org32") else MODELS["org32"]
+        return self.load_source(text, False, title=self.file_path.name, model=model)
 
     def reload(self) -> None:
         if self.runner.busy:

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtGui import QFont, QSyntaxHighlighter, QTextCharFormat, QTextDocument
+from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QTextDocument
 
-from emu32.gui import theme
+from emu32.gui import settings, theme
 from emu32.session import syntax_words
 
 _TOKEN = re.compile(
@@ -35,10 +35,17 @@ class AsmHighlighter(QSyntaxHighlighter):
             ("routines", "syn.label", False),
         ):
             fmt = QTextCharFormat()
-            fmt.setForeground(theme.color(token))
-            if bold:
+            foreground = settings.get_str(f"syntax/{name}/fg", "")
+            background = settings.get_str(f"syntax/{name}/bg", "")
+            style = settings.get_str(f"syntax/{name}/style", "Default")
+            fmt.setForeground(
+                QColor(foreground) if QColor(foreground).isValid() else theme.color(token)
+            )
+            if QColor(background).isValid():
+                fmt.setBackground(QColor(background))
+            if style in ("Bold", "Bold italic") or style == "Default" and bold:
                 fmt.setFontWeight(QFont.Bold)
-            if name == "comment":
+            if style in ("Italic", "Bold italic") or style == "Default" and name == "comment":
                 fmt.setFontItalic(True)
             self.formats[name] = fmt
         self.rehighlight()

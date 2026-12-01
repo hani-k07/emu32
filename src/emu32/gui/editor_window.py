@@ -33,8 +33,6 @@ from PySide6.QtWidgets import (
 
 from emu32 import PRODUCT_NAME, __version__
 from emu32.assembler import AssemblyError, Program
-from emu32.assembler.cleaner import clean
-from emu32.assembler.encode import detect_model
 from emu32.cpu_mode import MODELS
 from emu32.gui import fade, settings, theme
 from emu32.gui.code_editor import CodeEditor
@@ -45,7 +43,6 @@ from emu32.gui.dialogs import (
     OptionsDialog,
     WelcomeDialog,
     check_local_path,
-    looks_like_intel,
     read_source,
 )
 from emu32.gui.help_window import show_help
@@ -63,9 +60,7 @@ def _count(number: int, word: str) -> str:
 
 EXAMPLE_GROUPS = (
     ("org32", "32-bit &classroom programs"),
-    ("com", "&COM programs (8086 lab)"),
-    ("exe", "&EXE programs"),
-    ("flat", "32-bit &flat programs"),
+    ("org16", "16-bit &classroom programs"),
 )
 
 
@@ -244,10 +239,6 @@ class EditorWindow(QMainWindow):
             "about": self._action(f"&About {PRODUCT_NAME}", self.show_about, icon_name="about"),
         }
         self.act["zoom_in"].setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
-        intel = QAction("&Intel/NASM syntax", self)
-        intel.setCheckable(True)
-        intel.toggled.connect(self._set_intel)
-        self.act["intel"] = intel
 
     def _build_menus(self) -> None:
         bar = self.menuBar()
@@ -271,7 +262,7 @@ class EditorWindow(QMainWindow):
         bar.addMenu("&Bookmarks").addActions(
             [a["bookmark"], a["next_bookmark"], a["previous_bookmark"], a["clear_bookmarks"]]
         )
-        bar.addMenu("&Assembler").addActions([a["compile"], a["intel"], a["breakpoint"]])
+        bar.addMenu("&Assembler").addActions([a["compile"], a["breakpoint"]])
         bar.addMenu("E&mulator").addAction(a["emulate"])
         bar.addMenu("Ma&th").addActions([a["calculator"], a["converter"]])
         bar.addMenu("A&SCII codes").addAction(a["ascii"])
@@ -323,27 +314,21 @@ class EditorWindow(QMainWindow):
         save.setPopupMode(QToolButton.MenuButtonPopup)
         bar.addWidget(save)
         bar.addSeparator()
-        # Program model (spec 6): Auto follows the source; a choice here overrides it.
+        # The selected mode determines register width; source files start at ORG 100h.
         self.model_box = QComboBox()
         self.model_box.setObjectName("model_box")
-        for key, text in (
-            ("", "Auto"),
-            ("org32", "ORG 32-bit"),
-            ("com", "COM"),
-            ("exe", "EXE"),
-            ("flat", "32-bit flat"),
-        ):
+        for key, text in (("org32", "32-bit"), ("org16", "16-bit")):
             self.model_box.addItem(text, key)
-        self.model_box.setToolTip(
-            "Program model. Auto picks it from the source: org 100h is COM, "
-            ".model small is EXE, .model flat or .386 is 32-bit flat."
-        )
+        self.model_box.setToolTip("Choose 16-bit or 32-bit for the current classroom program")
+        saved_mode = settings.get_str("program_mode", "org32")
+        self.model_box.setCurrentIndex(max(self.model_box.findData(saved_mode), 0))
+        self.session.model_override = MODELS[self.model_box.currentData()]
         self.model_box.currentIndexChanged.connect(self._model_changed)
         model = QWidget()
         column = QVBoxLayout(model)
         column.setContentsMargins(6, 0, 6, 0)
         column.addWidget(self.model_box)
-        caption = QLabel("Model")
+        caption = QLabel("Mode")
         caption.setAlignment(Qt.AlignCenter)
         column.addWidget(caption)
         bar.addWidget(model)
@@ -409,7 +394,8 @@ class EditorWindow(QMainWindow):
     def new_file_dialog(self) -> None:
         dialog = NewFileDialog(self)
         if dialog.exec():
-            self.add_document(dialog.source(), intel=dialog.intel.isChecked())
+            self.model_box.setCurrentIndex(self.model_box.findData(dialog.template_key()))
+            self.add_document(dialog.source())
 
     def open_dialog(self) -> None:
         start = str(self.current().path.parent) if self.current() and self.current().path else ""
@@ -428,7 +414,7 @@ class EditorWindow(QMainWindow):
         except OSError as error:
             QMessageBox.warning(self, PRODUCT_NAME, f"Cannot open {path}:\n{error}")
             return None
-        doc = self.add_document(text, path, looks_like_intel(text))
+        doc = self.add_document(text, path)
         if fell_back:
             self.statusBar().showMessage(
                 f"{path.name} was not UTF-8; it was read as Windows-1252 and will be saved as UTF-8"
@@ -438,7 +424,7 @@ class EditorWindow(QMainWindow):
 
     def open_example(self, path: Path) -> Document:
         text = path.read_text(encoding="utf-8")
-        return self.add_document(text, intel=looks_like_intel(text), title=path.name)
+        return self.add_document(text, title=path.name)
 
     def save(self, doc: Document | None = None) -> bool:
         doc = doc or self.current()
@@ -532,9 +518,6 @@ class EditorWindow(QMainWindow):
 
     def _current_changed(self, _index: int) -> None:
         doc = self.current()
-        self.act["intel"].blockSignals(True)
-        self.act["intel"].setChecked(bool(doc and doc.intel))
-        self.act["intel"].blockSignals(False)
         self.find_dialog.editor = doc
         self._update_title()
         self._update_position()
@@ -547,10 +530,6 @@ class EditorWindow(QMainWindow):
         self.setWindowTitle(
             f"{doc.display_name()} - {PRODUCT_NAME}" if doc else f"{PRODUCT_NAME} {__version__}"
         )
-
-    def _set_intel(self, value: bool) -> None:
-        if self.current():
-            self.current().intel = value
 
     # Status bar and program model
 
@@ -582,28 +561,19 @@ class EditorWindow(QMainWindow):
 
     def model_override(self):
         key = self.model_box.currentData()
-        return MODELS[key] if key else None
+        return MODELS[key]
 
     def _model_changed(self, _index: int) -> None:
         self.session.model_override = self.model_override()
+        settings.put("program_mode", self.model_box.currentData())
         self._update_model_label()
-
-    def _detected_model(self, doc: Document):
-        return detect_model(clean(doc.toPlainText())[0], doc.intel)
 
     def _update_model_label(self) -> None:
         doc = self.current()
         if doc is None:
             self.model_label.setText("")
             return
-        chosen = self.model_override()
-        detected = self._detected_model(doc)
-        if chosen is None:
-            self.model_label.setText(f"{detected.label} (auto)")
-        elif chosen is detected:
-            self.model_label.setText(chosen.label)
-        else:
-            self.model_label.setText(f"{chosen.label} (source looks {detected.label})")
+        self.model_label.setText(self.model_override().label)
 
     def _update_position(self) -> None:
         doc = self.current()
@@ -653,13 +623,6 @@ class EditorWindow(QMainWindow):
             f"{_count(program.instruction_count, 'instruction')}"
         )
         self.messages.addItem(summary)
-        chosen = self.model_override()
-        detected = self._detected_model(doc)
-        if chosen is not None and chosen is not detected:
-            self.messages.addItem(
-                f"warning: the source looks like a {detected.label} program; it was compiled "
-                f"as {chosen.label} because the Model box says so"
-            )
         for warning in program.warnings:
             item = QListWidgetItem(f"warning: {warning}")
             item.setData(Qt.UserRole, warning.line)
@@ -742,9 +705,15 @@ class EditorWindow(QMainWindow):
         settings.put("theme", name)
         settings.put("show_welcome", dialog.show_welcome.isChecked())
         settings.put("max_steps", dialog.max_steps.value())
+        for key, value in dialog.values().items():
+            settings.put(key, value)
         self.session.max_steps = dialog.max_steps.value()
         self.switch_theme(name)
         self.zoom(dialog.font_size.value() - self.font_size)
+        for doc in self.documents():
+            doc.apply_options()
+        if self.emulator is not None:
+            self.emulator.screen.apply_options()
 
     def switch_theme(self, name: str) -> None:
         """Change the theme while the window is open; colors drawn in code follow too."""
@@ -772,7 +741,7 @@ class EditorWindow(QMainWindow):
             self.new_file_dialog()
         elif choice == "examples":
             found = examples()
-            group_names = {"com": "COM", "exe": "EXE", "flat": "32-bit"}
+            group_names = {"org16": "16-bit", "org32": "32-bit"}
             names = [f"{group_names[e.group]}: {e.label} - {e.description}" for e in found]
             name, ok = QInputDialog.getItem(self, "Code examples", "Example:", names, 0, False)
             if ok:

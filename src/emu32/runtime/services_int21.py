@@ -57,7 +57,10 @@ def handle_int21(emu: Emulator, console: Console) -> None:
             emu.set_register("DH", now.second)
             emu.set_register("DL", now.microsecond // 10_000)
         elif function == 0x4C:
-            emu.exit_program(emu.register("AL"))
+            if emu.mode.key in ("org16", "org32"):
+                emu.fail("use RET to end the classroom program", here)
+            else:
+                emu.exit_program(emu.register("AL"))
         elif function == 0x40:
             console.write(str(_signed(emu.register("EDX"))))
         else:

@@ -311,18 +311,29 @@ def test_emulate_from_the_editor(qtbot, monkeypatch):
     editor = EditorWindow()
     monkeypatch.setattr(editor, "ask_unsaved", lambda doc: QMessageBox.Discard)
     qtbot.addWidget(editor)
-    doc = editor.add_document(LOOP)
-    doc.toggle_breakpoint(ADD_LINE)
+    source = """org 100h
+mov ecx, 3
+top:
+    add total, ecx
+    loop top
+mov eax, total
+call WriteDec
+ret
+total dd 0
+"""
+    add_line = 4
+    doc = editor.add_document(source)
+    doc.toggle_breakpoint(add_line)
     editor.emulate()
     emulator = editor.emulator
     try:
         assert emulator.isVisible()
-        assert emulator.session.breakpoint_lines == {ADD_LINE}
-        doc.setPlainText(LOOP.replace("mov  ecx, 3", "mov  ecx, 4"))
+        assert emulator.session.breakpoint_lines == {add_line}
+        doc.setPlainText(source.replace("mov ecx, 3", "mov ecx, 4"))
         emulator.reload()
         emulator.command("run")
         finish(qtbot, emulator)
-        emulator.session.toggle_breakpoint(ADD_LINE)
+        emulator.session.toggle_breakpoint(add_line)
         emulator.command("run")
         finish(qtbot, emulator)
         assert emulator.screen.output.toPlainText() == "10"

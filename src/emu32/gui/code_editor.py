@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QFont,
     QFontDatabase,
     QPainter,
     QTextBlockUserData,
     QTextCursor,
     QTextFormat,
 )
-from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
+from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QToolTip, QWidget
 
-from emu32.gui import theme
+from emu32.gui import settings, theme
 from emu32.gui.highlighter import AsmHighlighter
 
 MIN_FONT, MAX_FONT = 6, 48
@@ -48,6 +51,9 @@ class CodeEditor(QPlainTextEdit):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.tab_size = settings.get_int("tab_size", 8)
+        self.line_start = 1
+        self.line_style = "Decimal"
         font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         font.setPointSize(11)
         self.setFont(font)
@@ -58,19 +64,22 @@ class CodeEditor(QPlainTextEdit):
         self.blockCountChanged.connect(self._update_margin)
         self.updateRequest.connect(self._update_gutter)
         self.cursorPositionChanged.connect(self._highlight_current_line)
+        self.verticalScrollBar().sliderMoved.connect(self._show_scroll_line)
         self._update_margin()
         self._highlight_current_line()
+        self.apply_options()
 
     # Layout and painting
 
     def setFont(self, font) -> None:  # noqa: N802 - Qt override
         super().setFont(font)
-        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 8)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * self.tab_size)
         if hasattr(self, "_gutter"):
             self._update_margin()
 
     def gutter_width(self) -> int:
-        digits = max(3, len(str(self.blockCount())))
+        last = self.line_start + self.blockCount() - 1
+        digits = max(3, len(f"{last:X}" if self.line_style == "Hexadecimal" else str(last)))
         marks = self.fontMetrics().height() * 2
         return marks + self.fontMetrics().horizontalAdvance("9") * digits + 8
 
@@ -116,7 +125,9 @@ class CodeEditor(QPlainTextEdit):
                     painter.setPen(Qt.NoPen)
                     painter.drawRect(height + size // 2 + 5, top + 2, size // 2, height - 4)
                 painter.setPen(theme.color("text.muted"))
-                painter.drawText(0, top, self._gutter.width() - 4, height, Qt.AlignRight, str(line))
+                shown = self.line_start + line - 1
+                number = f"{shown:X}" if self.line_style == "Hexadecimal" else str(shown)
+                painter.drawText(0, top, self._gutter.width() - 4, height, Qt.AlignRight, number)
             block = block.next()
             top = bottom
 
@@ -132,6 +143,78 @@ class CodeEditor(QPlainTextEdit):
         self.highlighter.refresh_colors()
         self._highlight_current_line()
         self._gutter.update()
+
+    def apply_options(self) -> None:
+        self.tab_size = settings.get_int("tab_size", 8)
+        self.tabs_to_spaces = settings.get_bool("tabs_to_spaces", True)
+        self.auto_indent = settings.get_str("auto_indent", "Follow previous line")
+        self.normalize_keywords = settings.get_bool("normalize_keywords", False)
+        self.confine_caret = settings.get_bool("confine_caret", True)
+        self.thumb_line_numbers = settings.get_bool("thumb_line_numbers", True)
+        self.line_style = settings.get_str("line_style", "Decimal")
+        self.line_start = settings.get_int("line_start", 1)
+        font = self.font()
+        saved_font = settings.get_str("editor_font", "")
+        if saved_font:
+            selected = QFont()
+            if selected.fromString(saved_font):
+                selected.setPointSize(font.pointSize())
+                font = selected
+        background = settings.get_str("background/Source editor", "")
+        self.setStyleSheet(
+            f"background-color: {background};" if QColor(background).isValid() else ""
+        )
+        self.setFont(font)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * self.tab_size)
+        self.highlighter.refresh_colors()
+        self._update_margin()
+        self._gutter.update()
+
+    def _show_scroll_line(self, _value: int) -> None:
+        if self.thumb_line_numbers:
+            line = self.firstVisibleBlock().blockNumber() + self.line_start
+            QToolTip.showText(QCursor.pos(), f"Line {line}", self)
+
+    def _normalize_word(self) -> None:
+        cursor = self.textCursor()
+        cursor.select(QTextCursor.WordUnderCursor)
+        word = cursor.selectedText()
+        if word.lower() in set().union(*self.highlighter.words.values()):
+            cursor.insertText(word.upper())
+            self.setTextCursor(cursor)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if self.normalize_keywords and event.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self._normalize_word()
+        if (
+            event.key() == Qt.Key_Tab
+            and self.tabs_to_spaces
+            and not self.textCursor().hasSelection()
+        ):
+            column = self.textCursor().positionInBlock()
+            self.insertPlainText(" " * (self.tab_size - column % self.tab_size))
+            return
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.auto_indent != "Off":
+            previous = self.textCursor().block().text()
+            indentation = previous[: len(previous) - len(previous.lstrip(" \t"))]
+            if self.auto_indent == "Indent after label" and previous.rstrip().endswith(":"):
+                indentation += " " * self.tab_size
+            super().keyPressEvent(event)
+            self.insertPlainText(indentation)
+            return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().mousePressEvent(event)
+        if self.confine_caret or event.button() != Qt.LeftButton:
+            return
+        cursor = self.textCursor()
+        cursor.movePosition(QTextCursor.EndOfBlock)
+        extra_pixels = event.position().x() - self.cursorRect(cursor).right()
+        spaces = min(128, max(0, round(extra_pixels / self.fontMetrics().horizontalAdvance(" "))))
+        if spaces:
+            cursor.insertText(" " * spaces)
+            self.setTextCursor(cursor)
 
     # Lines
 

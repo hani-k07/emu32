@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from emu32.cpu_mode import MODELS
 from emu32.emulator import StopReason
 from emu32.gui.dialogs import looks_like_intel
 from emu32.session import Session
@@ -12,6 +13,7 @@ EXAMPLES = Path(__file__).parent.parent / "src" / "emu32" / "examples"
 
 # file -> (typed input, expected screen output)
 EXPECTED = {
+    "org16/array_sum.asm": ("", ""),
     "org32/loop.asm": ("", ""),
     "org32/array_sum.asm": ("", "150\n"),
     "org32/dos_and_library.asm": ("7\n", "Enter a number: 7\n14\n"),
@@ -55,12 +57,14 @@ EXPECTED = {
     "flat/employee_records.asm": ("", "Total salary: 159000\nLongest service: Chen\n"),
     "flat/add_64bit.asm": ("", "Result: 0000000400000000h\n"),
 }
-MODEL_OF_GROUP = {"org32": "org32", "com": "com", "exe": "exe", "flat": "flat"}
+MODEL_OF_GROUP = {"org16": "org16", "org32": "org32", "com": "com", "exe": "exe", "flat": "flat"}
 
 
 def run_example(name: str, typed: str) -> tuple[Session, object]:
     source = (EXAMPLES / name).read_text(encoding="utf-8")
     session = Session()
+    if name.startswith(("org16/", "org32/")):
+        session.model_override = MODELS[name.split("/", 1)[0]]
     program = session.load(source, looks_like_intel(source))
     assert program.warnings == [], program.warnings
     session.console.feed(typed)
@@ -80,7 +84,10 @@ def test_examples_have_a_description_and_level_and_match_their_folder():
     assert [e.group for e in found][:1] == ["org32"]
     for example in found:
         assert example.description and example.level in ("Basic", "Intermediate"), example
-        program = Session().compile(
+        session = Session()
+        if example.group in ("org16", "org32"):
+            session.model_override = MODELS[example.group]
+        program = session.compile(
             example.path.read_text(encoding="utf-8"),
             looks_like_intel(example.path.read_text(encoding="utf-8")),
         )

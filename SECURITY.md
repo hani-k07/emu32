@@ -4,10 +4,12 @@ emu32 runs offline, with no telemetry, update client, analytics, or remote crash
 
 ## Guest boundary
 
-The primary .386 / org 100h model uses a fixed 64 KiB guest image, a separate 1 MiB
-stack, and two 4 KiB service pages. Code and inline variables share the image, which
-is writable and executable. Programs can change their guest memory. Guest addresses
-cannot name host Python memory or native pointers.
+Both classroom models use bounded guest memory. ORG32 has a fixed 64 KiB inline image,
+a separate 1 MiB stack, and two 4 KiB service pages. ORG16 has a guest image below
+E000h, a read/execute helper page at E000h, and a read/write stack page at F000h.
+Code and inline variables share each image, which is writable and executable.
+Programs can change their own guest memory, but cannot write the ORG16 helper page.
+Guest addresses cannot name host Python memory or native pointers.
 
 Unicorn executes guest instructions. DOS/BIOS interrupts and Irvine-style helpers
 use simulated services. Guest code has no supported operation for opening host files,
