@@ -28,14 +28,14 @@ emu32 is a desktop tool for computer organization and assembly labs. Select **16
 
 ## Installation
 
-The retained [v0.16.1 GitHub release](https://github.com/hani-k07/emu32/releases/tag/v0.16.1) has a Windows ZIP. It predates the mode and Options changes shown in this README. For the current code, run this branch from source until a new release is published.
+Download the current Windows and Linux packages from [GitHub Releases](https://github.com/hani-k07/emu32/releases). The Windows ZIP includes an installer and portable folder.
 
 ### Windows source checkout
 
 Install Git and Python 3.11 or newer, then run:
 
 ```powershell
-git clone -b feat/b8-polish https://github.com/hani-k07/emu32.git
+git clone https://github.com/hani-k07/emu32.git
 Set-Location emu32
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
@@ -51,7 +51,7 @@ sudo apt-get update
 sudo apt-get install git python3 python3-venv libegl1 libgl1 libxcb-cursor0 \
   libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon0 libxkbcommon-x11-0 \
   libfontconfig1 libdbus-1-3
-git clone -b feat/b8-polish https://github.com/hani-k07/emu32.git
+git clone https://github.com/hani-k07/emu32.git
 cd emu32
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .

@@ -1,5 +1,12 @@
 # Engineering decisions
 
+## 2026-12-02 — Release v0.17.0 from main
+
+Use a minor version because the new 16-bit classroom mode, directive-free source
+workflow, and expanded Options are user-visible features. Main fast-forwards from
+feat/b8-polish, and the v0.17.0 tag triggers the existing verified Windows/Linux
+release pipeline. The former v0.16.1 release predates these features.
+
 ## 2026-12-02 — Select CPU width in the editor, without source directives
 
 The owner superseded the earlier compatibility choice and asked for an `org 100h`
