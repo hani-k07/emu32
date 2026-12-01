@@ -1,6 +1,5 @@
 ; Add a DWORD array and print its sum with a built-in helper.
 ; Level: Basic
-.386
 org 100h
 
 mov esi, offset values

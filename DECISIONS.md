@@ -1,5 +1,51 @@
 # Engineering decisions
 
+## 2026-12-02 — Select CPU width in the editor, without source directives
+
+The owner superseded the earlier compatibility choice and asked for an `org 100h`
+classroom source in both modes. The editor toolbar now exposes 16-bit and 32-bit only;
+New offers a template for each. Selected mode is persisted locally and passed to the
+assembler and debugger. ORG16 uses 16-bit register, CALL/RET and LOOP semantics, while
+ORG32 uses 32-bit defaults. Both allow inline DB/DW/DD without sections. Reject EAX-family
+names in ORG16 and mode/section directives in both classroom models. The direct debugger
+file loader uses the saved mode. Older parser models remain in the core for historical
+regression fixtures, but are no longer exposed in the editor or its Examples menu. Full
+removal of those internal paths remains a separate cleanup task.
+
+The 16-bit helper stubs occupy a read/execute guest page at E000h; the image ends below
+it and the stack has a separate read/write page. This avoids guest writes modifying
+helper control flow. It does not isolate native Unicorn from the desktop process.
+
+## 2026-12-02 — Complete Options within the existing window design
+
+Keep the editor and debugger layouts. Expand Help > Options in grouped sections for
+indentation, caret behavior, syntax colors/style, source font and panel backgrounds,
+tabs, line numbering, file associations, and application theme/limits. Settings use the
+existing local INI store. Restrict the font picker to monospaced fonts. The Windows
+association button writes only current-user file associations after a user click; on
+Linux it is disabled with a tooltip. Use the original chip-and-anvil icon already in
+the project. Fresh editor, debugger and Options screenshots show the current UI.
+
+## 2026-12-02 — Release and tag cleanup
+
+The owner first asked to retain only the newest published release, so ten older
+published releases were deleted on 2026-11-30. The retained release is v0.16.1. The
+later brief asked for tags older than v0.13.0 to be deleted too. After explicit chat
+approval, remote tags v0.9.0, v0.9.1, v0.10.0, v0.10.1, v0.10.2, v0.11.0, v0.12.0 and
+v0.12.1 were deleted. v0.13.0 and newer tags remain. The historical changelog entries
+remain as records, even where their release or tag has been removed.
+
+## 2026-12-02 — GPL and branding wording
+
+Keep GPL-2.0-or-later and the standard GNU license text intact. The project's
+copyright holders are Kareemullah and Umar, stated in the LICENSE preface. A blanket
+prohibition on removing a creator label from modified GPL copies would be an extra
+license restriction; it has not been added. Proposed non-license wording for maintainer
+and legal review: “Official emu32 releases display Created by Kareemullah and Umar.
+Modified builds should accurately identify their origin and must not be presented as
+official releases.” A trademark or separate branding policy requires a distinct human
+decision; the GPL grant to copy and modify the software remains in force.
+
 ## 2026-11-30 — Exact acceptance programs and project copyright
 
 Keep the six programs supplied in the finalization brief as standalone regression

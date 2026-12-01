@@ -1,8 +1,23 @@
 # Changelog
 
-Versions follow [semantic versioning](https://semver.org): within one major version,
-programs that assemble and run keep working, so a course can use one version for a
-whole semester.
+Versions follow [semantic versioning](https://semver.org). Historical entries below
+describe the behavior of their original releases; the current classroom mode is
+documented in the latest Unreleased entry.
+
+## Unreleased (2026-12-02)
+
+- Add 16-bit and 32-bit classroom modes selected in the editor toolbar; new source
+  starts at `org 100h` without `.386`, `.MODEL`, section headers or PROC wrappers.
+- Verify the exact DB array plus LOOP example in both modes, including AL and RESULT
+  equal to 0Ch. Reject EAX in 16-bit mode with a named diagnostic.
+- Add 16-bit classroom helper calls and protect their guest stub page from writes.
+- Expand Options with persistent editor behavior, syntax colors, fonts, backgrounds,
+  tabs, line numbers and current-user Windows file associations.
+- Refresh editor/debugger screenshots and capture the new Options dialog.
+- Keep only the newest published GitHub release, v0.16.1, following the owner's earlier
+  request. Remove eight remote tags below v0.13.0 after explicit approval; retain tags
+  v0.13.0 and newer.
+
 
 ## Unreleased (2026-11-30)
 

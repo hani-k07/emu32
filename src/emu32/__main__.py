@@ -47,24 +47,31 @@ def self_test() -> int:
         from emu32.gui.logo import app_icon
         from emu32.session import Session
 
-        # One COM and one 32-bit example; the list also proves every folder was packaged.
+        # One example in each classroom mode; the list proves both folders were packaged.
         groups = {example.group for example in examples()}
-        if groups != {"org32", "com", "exe", "flat"}:
+        if groups != {"org32", "org16"}:
             write_log(f"self-test: example folders found: {sorted(groups)}")
             return 1
         folder = resources.files("emu32") / "examples"
-        for name, expected in (
-            ("org32/array_sum.asm", "150\n"),
-            ("com/sum_array.asm", "Sum: 100"),
-            ("flat/sum_array.asm", "Sum: 100\n"),
+        from emu32.cpu_mode import ORG16_MODEL, ORG32_MODEL
+
+        for name, mode, expected in (
+            ("org32/array_sum.asm", ORG32_MODEL, "150\n"),
+            ("org16/array_sum.asm", ORG16_MODEL, ""),
         ):
             source = (folder / name).read_text(encoding="utf-8")
             session = Session()
+            session.model_override = mode
             session.load(source)
-            session.run()
+            if session.run().reason.value != "exited":
+                write_log(f"self-test: {name} did not exit")
+                return 1
             output = session.console.output()
             if output != expected:
                 write_log(f"self-test: {name} printed {output!r}")
+                return 1
+            if mode is ORG16_MODEL and session.evaluate("RESULT") != 12:
+                write_log("self-test: 16-bit array sum was not 12")
                 return 1
         app = QApplication([])
         icon = app_icon()
@@ -73,7 +80,7 @@ def self_test() -> int:
             return 1
         app.setWindowIcon(icon)
         editor, emulator = EditorWindow(), EmulatorWindow()
-        ok = emulator.load_source(source) and editor.act["compile"].isEnabled()
+        ok = emulator.load_source(source, model=mode) and editor.act["compile"].isEnabled()
         emulator.shutdown()
         app.quit()
         if not ok:

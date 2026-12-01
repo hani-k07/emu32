@@ -4,13 +4,15 @@ import tracemalloc
 import pytest
 
 from emu32.assembler import AssemblyError
+from emu32.cpu_mode import ORG32_MODEL
 from emu32.emulator import StopReason
 from emu32.session import Session
 
 
 def run(body, data="", typed="", max_steps=100000):
     session = Session(max_steps=max_steps)
-    session.load(f".386\norg 100h\n{body}\nret\n{data}")
+    session.model_override = ORG32_MODEL
+    session.load(f"org 100h\n{body}\nret\n{data}")
     session.console.feed(typed)
     result = session.run()
     assert result.reason is StopReason.EXITED, result.message
@@ -119,24 +121,26 @@ def test_string_copy_compare_and_scan():
 
 def test_org32_timeout_memory_boundary_and_malformed_source():
     session = Session(max_steps=100)
-    session.load(".386\norg 100h\nagain: jmp again\nret")
+    session.model_override = ORG32_MODEL
+    session.load("org 100h\nagain: jmp again\nret")
     result = session.run()
     assert result.reason is StopReason.LIMIT and "did not terminate" in result.message
-    session.load(".386\norg 100h\nmov eax, [0FFFFFFF0h]\nret")
+    session.load("org 100h\nmov eax, [0FFFFFFF0h]\nret")
     assert session.run().reason is StopReason.ERROR
     with pytest.raises(AssemblyError):
-        session.load(".386\norg 100h\nnot_an_instruction ???\nret")
+        session.load("org 100h\nnot_an_instruction ???\nret")
     with pytest.raises(AssemblyError):
-        session.load(".386\norg 100h\nret\nlarge dd 1000000 dup(?)")
+        session.load("org 100h\nret\nlarge dd 1000000 dup(?)")
 
 
 def test_dos_file_creation_is_rejected_inside_the_guest(tmp_path):
     target = tmp_path / "guest-created.txt"
     source = (
-        ".386\norg 100h\nmov ah, 3Ch\nmov dx, offset filename\nint 21h\nret\n"
+        "org 100h\nmov ah, 3Ch\nmov dx, offset filename\nint 21h\nret\n"
         f"filename db '{target.as_posix()}',0"
     )
     session = Session()
+    session.model_override = ORG32_MODEL
     session.load(source)
     assert session.run().reason is StopReason.ERROR
     assert not target.exists()
@@ -144,7 +148,8 @@ def test_dos_file_creation_is_rejected_inside_the_guest(tmp_path):
 
 def test_thousands_of_lines_and_repeated_reset_cycles():
     session = Session()
-    session.load(".386\norg 100h\nxor eax, eax\n" + "inc eax\n" * 4000 + "ret")
+    session.model_override = ORG32_MODEL
+    session.load("org 100h\nxor eax, eax\n" + "inc eax\n" * 4000 + "ret")
     assert session.run().reason is StopReason.EXITED
     assert session.emulator.register("EAX") == 4000
     threads = threading.active_count()
@@ -152,7 +157,7 @@ def test_thousands_of_lines_and_repeated_reset_cycles():
     before = tracemalloc.get_traced_memory()[0]
     try:
         for _ in range(50):
-            session.load(".386\norg 100h\nmov eax, 7\nret")
+            session.load("org 100h\nmov eax, 7\nret")
             assert session.run().reason is StopReason.EXITED
             session.reset()
             assert session.step().reason is StopReason.LIMIT

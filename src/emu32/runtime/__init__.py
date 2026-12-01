@@ -12,11 +12,16 @@ def attach(emu: Emulator, console: Console) -> dict[str, int]:
 
     Returns the library routine addresses to pass to the assembler as externals.
     """
-    emu.interrupt_handlers[0x20] = lambda e: e.exit_program(0)
+    if emu.mode.key in ("org16", "org32"):
+        emu.interrupt_handlers[0x20] = lambda e: e.fail(
+            "use RET to end the classroom program", e.register(e.mode.instruction_pointer) - 2
+        )
+    else:
+        emu.interrupt_handlers[0x20] = lambda e: e.exit_program(0)
     emu.interrupt_handlers[0x21] = lambda e: handle_int21(e, console)
     emu.interrupt_handlers[0x10] = lambda e: handle_int10(e, console)
     emu.interrupt_handlers[0x16] = lambda e: handle_int16(e, console)
-    if not emu.mode.is_16bit:  # the library routines belong to the flat model (spec 8.4)
+    if not emu.mode.is_16bit or emu.mode.key == "org16":
         emu.setup_hooks.append(lambda e: library_routines.install(e, console))
         return library_routines.routine_addresses(emu.mode)
     return {}

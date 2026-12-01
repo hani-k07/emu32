@@ -1,5 +1,30 @@
 # emu32 audit snapshots
 
+## 2026-12-02 — Directive-free classroom modes and Options
+
+The earlier primary template required `.386` to select 32-bit semantics. A source
+starting directly with `org 100h` was detected as COM/16-bit in the automatic path.
+The editor offered Auto, COM, EXE and flat choices and the old Options dialog had only
+theme, font size, a run limit and two checkboxes. The new editor presents only 16-bit
+and 32-bit choices. Its templates and examples use `org 100h` without mode or section
+directives; the selected model controls instruction width and register validation.
+
+The exact DB 2,3,7 plus LOOP program was run in both selected modes and produced
+AL=0Ch and RESULT=0Ch. The old path accepted EAX in a 16-bit COM program; ORG16 now
+reports the register and active mode. The 16-bit helper page was initially writable
+through the enclosing guest map; the map is now split and the guest write fails safely.
+
+The `Created by UaK` label was present in source and was verified visible in an
+offscreen Qt window and in the captured light editor image. The Options groups and
+their persistence/behavior have Qt tests. The editor, debugger, and Options images
+were captured from the running app. The full local suite passed 591 tests after the
+initial workflow changes; final verification should be rerun after all edits.
+
+Native engines still share the desktop process. Legacy parser models remain in the
+core for historical fixtures, although the editor hides them. The retained public
+v0.16.1 ZIP is older than this branch; a new release has not been published.
+
+
 ## 2026-11-30 — ORG classroom structure follow-up
 
 The earlier COM path accepted inline data and extended registers, but its CPU still

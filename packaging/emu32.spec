@@ -27,12 +27,21 @@ for package in ("keystone", "unicorn", "capstone"):
     )
     engine_modules += collect_submodules(package)
 
+# Historical source fixtures stay in the repository but are not shipped as examples.
+classroom_data = [
+    item for item in collect_data_files("emu32")
+    if not any(
+        f"/examples/{group}/" in item[0].replace("\\", "/")
+        for group in ("com", "exe", "flat")
+    )
+]
+
 analysis = Analysis(  # noqa: F821
     [os.path.join(root, "packaging", "launch.py")],
     pathex=[os.path.join(root, "src")],
     binaries=engine_libraries,
     hiddenimports=engine_modules,
-    datas=collect_data_files("emu32"),  # examples and help pages
+    datas=classroom_data,
     excludes=["tkinter", "unittest", "pytest", "pydoc"],
     optimize=1,
 )

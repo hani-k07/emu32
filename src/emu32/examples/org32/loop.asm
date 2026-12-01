@@ -1,6 +1,5 @@
 ; Sum the numbers from five to one in EAX.
 ; Level: Basic
-.386
 org 100h
 
 mov ecx, 5

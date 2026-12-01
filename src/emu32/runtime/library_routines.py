@@ -56,7 +56,8 @@ def _signed(value: int) -> int:
 
 
 def _write_string(emu: Emulator, con: Console) -> None:
-    con.write_bytes(read_terminated(emu, emu.register("EDX"), 0, "WriteString"))
+    pointer = "DX" if emu.mode.is_16bit else "EDX"
+    con.write_bytes(read_terminated(emu, emu.register(pointer), 0, "WriteString"))
 
 
 def _write_char(emu: Emulator, con: Console) -> None:
@@ -64,11 +65,15 @@ def _write_char(emu: Emulator, con: Console) -> None:
 
 
 def _write_int(emu: Emulator, con: Console) -> None:
-    con.write(f"{_signed(emu.register('EAX')):+d}")
+    if emu.mode.is_16bit:
+        value = emu.register("AX")
+        con.write(f"{value - 0x10000 if value & 0x8000 else value:+d}")
+    else:
+        con.write(f"{_signed(emu.register('EAX')):+d}")
 
 
 def _write_dec(emu: Emulator, con: Console) -> None:
-    con.write(str(emu.register("EAX")))
+    con.write(str(emu.register("AX" if emu.mode.is_16bit else "EAX")))
 
 
 def _write_hex(emu: Emulator, con: Console) -> None:
@@ -80,9 +85,10 @@ def _crlf(emu: Emulator, con: Console) -> None:
 
 
 def _set_overflow(emu: Emulator, value: bool) -> None:
-    flags = emu.register("EFLAGS")
+    name = emu.mode.flags_register
+    flags = emu.register(name)
     bit = 1 << FLAG_BITS["OF"]
-    emu.set_register("EFLAGS", flags | bit if value else flags & ~bit)
+    emu.set_register(name, flags | bit if value else flags & ~bit)
 
 
 def _read_int(emu: Emulator, con: Console) -> None:
@@ -90,10 +96,11 @@ def _read_int(emu: Emulator, con: Console) -> None:
     con.write(line + "\n")
     try:
         value = int(line.strip(), 10)
-        valid = -(1 << 31) <= value < (1 << 31)
+        bits = emu.mode.bits
+        valid = -(1 << (bits - 1)) <= value < (1 << (bits - 1))
     except ValueError:
         valid = False
-    emu.set_register("EAX", value if valid else 0)
+    emu.set_register("AX" if emu.mode.is_16bit else "EAX", value if valid else 0)
     _set_overflow(emu, not valid)
 
 
@@ -105,15 +112,15 @@ def _read_char(emu: Emulator, con: Console) -> None:
 def _read_string(emu: Emulator, con: Console) -> None:
     line = con.read_line()
     con.write(line + "\n")
-    room = max(emu.register("ECX") - 1, 0)
+    room = max(emu.register("CX" if emu.mode.is_16bit else "ECX") - 1, 0)
     text = line.encode(ENCODING, "replace")[:room]
-    buffer = emu.register("EDX")
+    buffer = emu.register("DX" if emu.mode.is_16bit else "EDX")
     try:
         emu.write_guest_memory(buffer, text + b"\x00")
     except EmulatorError as error:
         where = emu.mode.format_address(buffer)
         raise ServiceError(f"ReadString: cannot write the buffer at {where}") from error
-    emu.set_register("EAX", len(text))
+    emu.set_register("AX" if emu.mode.is_16bit else "EAX", len(text))
 
 
 def _dump_regs(emu: Emulator, con: Console) -> None:
@@ -462,7 +469,20 @@ DISPLAY_NAMES = {
 def routine_addresses(mode: CpuMode) -> dict[str, int]:
     """Stub address of each routine, keyed by lowercase name, for the assembler."""
     base = mode.region("library_stubs").start
-    return {name: base + index * STUB_SPACING for index, name in enumerate(ROUTINES)}
+    supported_16 = {
+        "writestring",
+        "writeint",
+        "writedec",
+        "writechar",
+        "readint",
+        "readstring",
+        "crlf",
+    }
+    return {
+        name: base + index * STUB_SPACING
+        for index, name in enumerate(ROUTINES)
+        if not mode.is_16bit or name in supported_16
+    }
 
 
 def install(emu: Emulator, console: Console) -> None:
@@ -490,7 +510,9 @@ def install(emu: Emulator, console: Console) -> None:
         except (ServiceError, EmulatorError) as error:
             # Point at the call instruction: the byte before the return address.
             try:
-                return_address = int.from_bytes(emu.read_memory(emu.register("ESP"), 4), "little")
+                size = emu.mode.word_size
+                sp = emu.register(emu.mode.stack_pointer)
+                return_address = int.from_bytes(emu.read_memory(sp, size), "little")
                 address = return_address - 1
             except EmulatorError:
                 pass  # the guest stack itself was unreadable

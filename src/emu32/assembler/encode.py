@@ -182,10 +182,13 @@ class _Assembler:
         self.struct_vars: dict[str, str] = {}  # variable -> STRUCT name
         self.mode = mode
         self.nasm = nasm
-        self.scope = Scope(externals={} if mode.is_16bit else dict(externals))
+        self.scope = Scope(
+            externals={} if mode.is_16bit and mode.key != "org16" else dict(externals)
+        )
         if mode.is_16bit or mode.inline_image:
             # COM: data goes where the source puts it; EXE: .data first, at 100h.
-            self.data = DataBuilder(mode.image_base, 0xF000, self.scope)
+            image_limit = 0xDE00 if mode.key == "org16" else 0xF000
+            self.data = DataBuilder(mode.image_base, image_limit, self.scope)
             if mode.inline_image:
                 self.data.emit = self._emit_data
         else:
@@ -650,6 +653,10 @@ class _Assembler:
 
     def _instruction(self, number: int, text: str) -> None:
         text = text.lstrip()
+        if self.mode.key == "org16":
+            wide = next((name for name in names_in(text) if REGISTER_BITS.get(name) == 32), None)
+            if wide:
+                raise AsmError(f"{wide.upper()} is not available in 16-bit mode")
         if text.startswith((".", "%")):
             raise AsmError("unsupported assembler directive")
         if self.section != "code" and self.mode.key != "com":
@@ -1101,6 +1108,38 @@ def assemble(
     lines, errors = clean(source)
     if mode is None:
         mode = detect_model(lines, intel_syntax)
+    if mode.key in ("org16", "org32"):
+        if not lines or lines[0].text != "org 0x100":
+            raise AssemblyError([AsmMessage(1, "start the program with ORG 100h")])
+        for line in lines[1:]:
+            words = line.text.split()
+            if words and (
+                words[0].startswith((".", "%", "#"))
+                or words[0]
+                in {
+                    "bits",
+                    "use32",
+                    "section",
+                    "segment",
+                    "include",
+                    "includelib",
+                    "global",
+                    "extern",
+                    "extrn",
+                    "externdef",
+                    "end",
+                }
+                or len(words) > 1
+                and words[1] in {"proc", "endp"}
+            ):
+                raise AssemblyError(
+                    [
+                        AsmMessage(
+                            line.number,
+                            "use ORG 100h, instructions, RET and inline data; set mode in the UI",
+                        )
+                    ]
+                )
     structs: dict[str, list[StructField]] = {}
     if not intel_syntax:
         lines, structs = preprocess(lines, errors)

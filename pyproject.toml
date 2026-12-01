@@ -39,7 +39,7 @@ version = { attr = "emu32.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-emu32 = ["examples/*/*.asm", "help/*.md", "gui/emu32.svg"]
+emu32 = ["examples/org16/*.asm", "examples/org32/*.asm", "help/*.md", "gui/emu32.svg"]
 
 [tool.ruff]
 line-length = 100

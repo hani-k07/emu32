@@ -181,7 +181,13 @@ class Emulator:
             code_base = mode.image_base if code_base is None else code_base
             data_base = code_base + len(code) if data_base is None else data_base
             end = max(code_base + len(code), data_base + len(data))
-            image_end = mode.region("code").end if mode.key == "org32" else mode.stack_top
+            image_end = (
+                mode.region("code").end
+                if mode.key == "org32"
+                else mode.region("library_stubs").start
+                if mode.key == "org16"
+                else mode.stack_top
+            )
             if min(code_base, data_base) < 0 or end > image_end - 0x100:
                 raise EmulatorError(
                     f"the program needs {end:,} bytes; a {mode.label} program and its stack "

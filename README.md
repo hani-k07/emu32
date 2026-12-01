@@ -1,237 +1,158 @@
 <img src="docs/images/logo.svg" alt="emu32 chip and anvil logo" width="72">
 
-# **emu32**
+# emu32
 
-Learn 32-bit assembly with the classic org 100h classroom workflow.
+Learn x86 assembly in a bright, offline classroom debugger. Choose 16-bit or 32-bit in the app; write the same `org 100h` source shape in either mode.
 
-## What is emu32?
+## What is this?
 
-emu32 is an offline desktop tool for students learning computer organization and assembly.
-Write a short program beginning with `.386` and `org 100h`, then compile and step
-through it while inspecting registers, flags, memory, and the stack. The familiar
-EMU8086-style source structure works with full EAX-family registers and 32-bit
-arithmetic, loop counters, and procedure calls. DOS I/O and built-in Irvine-style
-helpers are available inside the same program, with a plain RET at the end.
+emu32 is a desktop tool for computer organization and assembly labs. Select **16-bit** for AX, BX, CX and classic 8086-style stack and loop behavior, or **32-bit** for EAX, EBX, ECX and 32-bit arithmetic. Programs start with `org 100h`, use labels and inline `DB`/`DW`/`DD` data, and finish with a plain `ret`. Assemble, step, run, and inspect registers, flags, memory, stack, source, and output without a network connection.
 
 ## Screenshots
 
-![emu32 light editor with an ORG classroom program](docs/images/emu32-editor.png)
+![Light editor showing the 32-bit mode selector, directive-free source, and Created by UaK](docs/images/emu32-editor.png)
 
-![emu32 debugger showing registers, source, flags and memory](docs/images/emu32-debugger.png)
+![Debugger showing registers, memory, disassembly, source, and simulated output](docs/images/emu32-debugger.png)
+
+![Options dialog with editor behavior, syntax colors, fonts, tabs, and line numbers](docs/images/emu32-options.png)
 
 ## Features
 
-- `.386` and `org 100h`, inline DB/DW/DD variables, labels, CALL/RET, and stack arguments.
-- EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP, EIP and EFLAGS, with 16-bit and byte aliases.
-- MOV, LEA, 8/16/32-bit ADD/SUB, ADC/SBB, carry/overflow flags, and Boolean operations.
-- Conditional jumps, nested loops, LOOP/LOOPE/LOOPNE, and recursive procedures.
-- 1D/2D arrays, scaled indexing, shifts/rotates, MUL/IMUL and DIV/IDIV.
-- MOVSB/MOVSW/MOVSD, CMPS and SCAS, with REP/REPE/REPNE.
-- Simulated DOS character/string I/O and callable WriteString, WriteInt, WriteDec,
-  WriteChar, ReadInt, ReadString, Crlf, and other classroom helpers.
-- Single step, Step over, Run to cursor, breakpoints, Step back, and optional Run tracing.
-- Queued input scripts, editable flags, trace export, and source diagnostics.
-- Bright light theme, detachable panels, autosave recovery, and bundled offline help.
-- Fixed guest memory, instruction budgets, worker execution, and Windows/Linux packages.
+- Toolbar **Mode** selector with 16-bit and 32-bit classroom modes. The selected mode determines register width; source files do not need `.386` or `.MODEL`.
+- Inline `DB`, `DW`, and `DD` data before or after instructions. Labels, arrays, procedures via `CALL`/`RET`, and stack parameters work without section headers.
+- 8/16-bit arithmetic in both modes and 32-bit arithmetic in 32-bit mode, including carry, overflow, `ADC`/`SBB`, logic, jumps, nested `LOOP`, shifts, multiply/divide, and string instructions.
+- Simulated DOS character and string I/O, plus `WriteString`, `WriteInt`, `WriteDec`, `WriteChar`, `ReadInt`, `ReadString`, and `Crlf`.
+- Single step, Step over, Run to cursor, breakpoints, Step back, editable flags, input scripts, and trace export.
+- Options for theme, source font, syntax foreground/background/style, indentation, tabs, line numbering, and Windows file associations. Settings are local.
+- Fixed guest memory and instruction budgets, a worker thread for Run, autosave recovery, and bundled help.
 
 ## Installation
 
-### Windows
+The retained [v0.16.1 GitHub release](https://github.com/hani-k07/emu32/releases/tag/v0.16.1) has a Windows ZIP. It predates the mode and Options changes shown in this README. For the current code, run this branch from source until a new release is published.
 
-Download the Windows ZIP from [GitHub Releases](https://github.com/hani-k07/emu32/releases).
-Extract it, then run the installer. The installer and portable executable retain their
-original filenames.
-Replace `<version>` with the downloaded version before running these commands.
+### Windows source checkout
 
-```powershell
-Expand-Archive -LiteralPath '.\emu32-<version>-windows.zip' -DestinationPath '.\emu32'
-Start-Process -FilePath '.\emu32\emu32-setup.exe'
-```
-
-To run without installing, use the portable executable from the same ZIP.
+Install Git and Python 3.11 or newer, then run:
 
 ```powershell
-.\emu32\portable\emu32.exe
-```
-
-To run the checkout from source, install Git and Python 3.11 or newer.
-
-```powershell
-git clone https://github.com/hani-k07/emu32.git
+git clone -b feat/b8-polish https://github.com/hani-k07/emu32.git
 Set-Location emu32
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\emu32.exe
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m emu32
 ```
 
-### Linux
+### Linux source checkout
 
-Releases that include a Linux build provide an x86-64 tarball and SHA-256 file.
-Download both files from [GitHub Releases](https://github.com/hani-k07/emu32/releases).
-The release is built on Ubuntu 24.04.
-
-```bash
-sha256sum --check 'emu32-<version>-linux-x86_64.tar.gz.sha256'
-tar -xzf 'emu32-<version>-linux-x86_64.tar.gz'
-./emu32/emu32
-```
-
-To add a desktop launcher, keep the extracted folder where you intend to run it and
-place the launcher on your desktop session's PATH. On Ubuntu you may need to sign out
-and back in after creating the user bin directory.
-
-```bash
-install -d "$HOME/.local/bin" "$HOME/.local/share/applications" \
-  "$HOME/.local/share/icons/hicolor/256x256/apps"
-ln -s "$(realpath emu32/emu32)" "$HOME/.local/bin/emu32"
-install -m 644 emu32/emu32.desktop "$HOME/.local/share/applications/emu32.desktop"
-install -m 644 emu32/emu32.png "$HOME/.local/share/icons/hicolor/256x256/apps/emu32.png"
-```
-
-For a source checkout on Ubuntu 24.04, install the Qt system libraries and Python
-dependencies, then launch from its virtual environment.
+On Ubuntu 24.04, install Qt's system libraries and Python dependencies first:
 
 ```bash
 sudo apt-get update
 sudo apt-get install git python3 python3-venv libegl1 libgl1 libxcb-cursor0 \
   libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon0 libxkbcommon-x11-0 \
   libfontconfig1 libdbus-1-3
-git clone https://github.com/hani-k07/emu32.git
+git clone -b feat/b8-polish https://github.com/hani-k07/emu32.git
 cd emu32
 python3 -m venv .venv
-.venv/bin/python -m pip install .
-.venv/bin/emu32
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m emu32
 ```
 
-The installation commands download dependencies. The application runs offline after
-installation.
+Installation downloads dependencies. The app itself works offline.
 
 ## Quick Start
 
-Choose **File > New**, keep **32-bit classroom program** selected, and press OK.
-Paste this program in the editor.
+Choose **File > New**, select **32-bit classroom program**, and keep **32-bit** in the toolbar Mode box. Paste this program:
 
 ```asm
-.386
 org 100h
-
-mov ecx, 5
-mov eax, 0
-
+mov esi, offset nums
+mov ecx, 3
+xor eax, eax
 again:
-    add eax, ecx
+    add al, [esi]
+    inc esi
     loop again
-
+mov RESULT, al
 ret
-
-NUM1   DD 12345678H
-NUM2   DD 87654321H
-RESULT DD ?
+nums   DB 2, 3, 7
+RESULT DB ?
 ```
 
-Press **F5** to Compile, then **Ctrl+F5** to Emulate. Press **F8** to execute one
-instruction or **F9** to Run. At the end EAX is `0000000F` (15), ECX is zero,
-and the program has terminated. This example changes registers and prints no text.
+Press **F5** to Compile and **Ctrl+F5** to Emulate. Press **F9** to Run. `AL` and `RESULT` both finish as `0Ch` (12); the program prints nothing.
 
-To load a DWORD variable, write `mov eax, NUM1`. To store EAX, write
-`mov RESULT, eax`. Data may appear between instructions if control flow jumps over it.
-
-DOS output and Irvine helpers use the same structure.
+For **16-bit**, choose **16-bit** in the Mode box and use the same structure with the 16-bit register names:
 
 ```asm
-.386
 org 100h
-
-mov ah, 09h
-mov dx, offset message
-int 21h
-mov eax, 42
-call WriteDec
-call Crlf
+mov si, offset nums
+mov cx, 3
+xor ax, ax
+again:
+    add al, [si]
+    inc si
+    loop again
+mov RESULT, al
 ret
-
-message db 'Answer: $'
+nums   DB 2, 3, 7
+RESULT DB ?
 ```
 
-The Output tab shows `Answer: 42` followed by a newline. Built-in helpers require no
-external include file or library installation.
+Again `AL = 0Ch` and `RESULT = 0Ch`. Writing `EAX` in 16-bit mode produces an error that names the register and active mode. For a DWORD in 32-bit mode, `mov eax, NUM1` loads all 32 bits directly.
 
-Existing flat MASM/Irvine and 16-bit COM/EXE files remain openable through compatibility
-modes. New classroom programs use the default .386 / org 100h template.
+## Usage and debugger
 
-## Usage / Debugger Guide
+- **Compile** reports source errors in Messages; clicking one jumps to its line and known column.
+- **Emulate** opens the debugger. **Single step** (F8), **Step over** (F10), **Run** (F9), **Stop** (Esc), **Run to cursor** (Ctrl+F8), and **Step back** (Shift+F8) control execution.
+- **Source** and **Disassembly** follow IP or EIP. Click the source margin for breakpoints. Registers, Flags, Memory, Stack, Vars, Debug, CPU, and FPU show execution state.
+- **Screen** shows simulated text. **Output** is copyable. **Input** queues responses that replay after Reset/Reload; **Send** supplies a live reply.
+- **Record Run trace** captures individual steps more slowly; **Save trace** exports recent records.
 
-- **Compile** validates and assembles the current tab. Click a diagnostic to reach its
-  source line and its column when the parser can identify that position.
-- **Emulate** opens the debugger with the compiled program.
-- **Single step** (F8) executes an instruction. **Step over** (F10) runs through a call.
-- **Run** (F9) continues until exit, a breakpoint, a guest error, or the instruction limit.
-  **Stop** (Esc) pauses execution and cancels a pending input wait.
-- **Run to cursor** (Ctrl+F8) stops before the instruction selected in Source.
-- **Step back** (Shift+F8) restores recorded state, consumed input, and cleared output.
-  **Reset** restarts the loaded program. **Reload** recompiles the source.
-- **Registers** shows full values and aliases. Double-click a main register to edit it.
-  **Flags** shows status bits. Double-click a flag while paused to toggle it.
-- **Source** and **Disassembly** track the next instruction. Click a source margin to
-  toggle a breakpoint. IP/EIP is also displayed in the status bar.
-- **Memory** shows bytes at an address or variable. **Stack** follows ESP. **Vars**
-  shows named data. **Debug** lists breakpoints and watch expressions.
-- **Screen** shows simulated text, **Output** provides a copyable transcript, and
-  **Input** queues a script with one response per line. Reset and Reload replay queued
-  scripts. The live Send field supplies a response to the current run.
-- **Aux** lists recent trace records. **Record Run trace** records Run at single-step
-  granularity and runs more slowly. The latest 100 records can be saved with **Save trace**.
-- **CPU** illustrates fetch/decode/execute. **FPU** shows x87 state. Calculator,
-  Converter, ASCII table, and Help are available from the existing menus.
+## Options
 
-## Project Structure
+Open **Help > Options** or use the Options toolbar button. The dialog groups editor behavior, keyword colors and style, fonts and panel backgrounds, tabs, line numbers, file associations, and application theme/limits. **Close** saves settings locally; **Reset** restores defaults. On Windows, **Associate .asm and .inc files** registers an open command for the current user. The button is disabled with an explanation on Linux.
+
+## Project structure
 
 ```text
 src/emu32/
-  assembler/     Source parsing, data layout and machine-code encoding
-  emulator/      Guest execution, memory validation and undo history
-  runtime/       Simulated DOS, BIOS, Irvine helpers and console
-  gui/           PySide6 editor, debugger, theme and original SVG icon
-  examples/org32/ Primary classroom programs
-  help/          Offline student guides
-  session.py     Compilation and debugger controller
-tests/           CPU, parser, debugger, safety, GUI and stress tests
-packaging/       Windows installer, PyInstaller spec and Linux desktop entry
-scripts/         Style, contrast and icon tools
+  assembler/       Source parsing, data layout, encoding and diagnostics
+  emulator/        Guest CPU, memory checks, run limits and history
+  runtime/         Simulated DOS/BIOS services and classroom helpers
+  gui/             Editor, debugger, Options, themes and original icon
+  examples/org16/  16-bit classroom examples
+  examples/org32/  32-bit classroom examples
+  help/            Offline guides
+  session.py       Compilation and debugger controller
+tests/             Engine, UI, safety, acceptance and stress tests
+packaging/         Windows installer, Linux desktop entry and PyInstaller spec
+scripts/           Icon, contrast and repository checks
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) and [FLOW.md](FLOW.md).
 
-## Security & Sandboxing
+## Security and sandboxing
 
-Instructions execute against a simulated CPU and fixed guest mappings. Supported
-interrupts provide simulated services, and an instruction budget stops runaway code.
-Native engine libraries share the desktop process, so their defects can affect the
-application. See [SECURITY.md](SECURITY.md) for the boundaries and resource limits.
+Guest instructions use mapped emulator memory and simulated services; unsupported file operations do not reach the host. An instruction budget stops infinite loops and Run uses a Qt worker thread. Unicorn, Keystone, and Capstone are native libraries inside the app process, so a native library fault can still affect the app. See [SECURITY.md](SECURITY.md).
 
 ## Testing
 
-Install the development dependencies and run the full suite with one command.
+Install the development dependencies and run the full suite:
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-The suite covers the ORG skeleton, instruction families, recursive procedures, mixed
-DOS/helper I/O, malformed input, memory faults, infinite loops, a 4,000-line program,
-and repeated load/run/reset cycles. Qt tests run offscreen.
-The six exact acceptance programs are retained in `tests/test_requested_programs.py`.
+The suite covers the two exact array-and-loop programs, mode mismatch, arithmetic, instruction families, DOS/helpers, malformed source, memory faults, infinite loops, large programs, and repeated sessions. Qt UI tests use an offscreen platform.
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for outstanding platform work, native process isolation,
-and decisions requiring maintainer approval.
+See [ROADMAP.md](ROADMAP.md) for platform checks, native process isolation, and decisions that need maintainer approval.
 
 ## Contributing
 
-Original examples, bug reports and fixes are welcome. Follow the formatting and
-verification commands in [CONTRIBUTING.md](CONTRIBUTING.md).
+Original examples and fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for formatting and verification commands.
 
 ## License
 

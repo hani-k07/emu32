@@ -5,16 +5,19 @@ from __future__ import annotations
 import platform
 import re
 import stat
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QTextDocument
+from PySide6.QtGui import QColor, QTextDocument
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
+    QColorDialog,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFontDialog,
     QFormLayout,
     QGridLayout,
     QGroupBox,
@@ -22,15 +25,18 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from emu32 import PRODUCT_NAME, __version__
+from emu32.gui import settings, theme
 from emu32.gui.logo import app_icon
 from emu32.gui.panels import fixed_font
 from emu32.gui.templates import TEMPLATES
@@ -107,17 +113,13 @@ class NewFileDialog(QDialog):
             (
                 "org32",
                 "32-bit &classroom program",
-                ".386, org 100h, code, ret, then data. The default.",
+                "ORG 100h, 32-bit registers, RET, and inline data. The default.",
             ),
-            ("com", "&COM program", "16-bit compatibility for existing org 100h lab files."),
-            ("exe", "&EXE program", ".model small with .data and .code, ends with int 21h/4Ch."),
-            ("console", "32-bit &flat program", ".386 and .model flat, 32-bit registers."),
             (
-                "library",
-                "32-bit flat with &library routines",
-                "Irvine32 style: WriteString, ReadInt.",
+                "org16",
+                "16-bit &classroom program",
+                "ORG 100h, 16-bit registers, RET, and inline data.",
             ),
-            ("empty", "&Empty workspace", "A blank page."),
         ):
             radio = QRadioButton(label)
             radio.setObjectName(key)
@@ -129,27 +131,16 @@ class NewFileDialog(QDialog):
             hint.setContentsMargins(24, 0, 0, 4)
             layout.addWidget(hint)
         self.group.buttons()[0].setChecked(True)
-        self.intel = QCheckBox("Plain &Intel/NASM syntax")
-        layout.addWidget(self.intel)
-        # COM and EXE programs are MASM style.
-        self.group.buttonToggled.connect(self._update_intel)
-        self._update_intel()
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def _update_intel(self, *_args) -> None:
-        dos = self.template_key() in ("org32", "com", "exe")
-        self.intel.setEnabled(not dos)
-        if dos:
-            self.intel.setChecked(False)
-
     def template_key(self) -> str:
         return self.group.checkedButton().objectName()
 
     def source(self) -> str:
-        return TEMPLATES[(self.template_key(), self.intel.isChecked())]
+        return TEMPLATES[(self.template_key(), False)]
 
 
 class FindReplaceDialog(QDialog):
@@ -242,6 +233,124 @@ class OptionsDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Options")
+        self.resize(720, 610)
+        self._keywords = {}
+        for name in (
+            "instructions",
+            "registers",
+            "number",
+            "string",
+            "comment",
+            "directive",
+            "routines",
+        ):
+            self._keywords[name] = {
+                "fg": settings.get_str(f"syntax/{name}/fg", ""),
+                "bg": settings.get_str(f"syntax/{name}/bg", ""),
+                "style": settings.get_str(f"syntax/{name}/style", "Default"),
+            }
+        self._backgrounds = {
+            name: settings.get_str(f"background/{name}", "")
+            for name in ("Source editor", "Screen", "Output")
+        }
+        self.editor_font = fixed_font()
+        saved_font = settings.get_str("editor_font", "")
+        if saved_font:
+            self.editor_font.fromString(saved_font)
+
+        content = QWidget()
+        groups = QVBoxLayout(content)
+        groups.setContentsMargins(12, 12, 12, 12)
+        groups.setSpacing(12)
+
+        behavior = QGroupBox("Editor behavior")
+        behavior_form = QFormLayout(behavior)
+        self.auto_indent = QComboBox()
+        self.auto_indent.addItems(["Off", "Follow previous line", "Indent after label"])
+        self.auto_indent.setCurrentText(settings.get_str("auto_indent", "Follow previous line"))
+        self.confine_caret = QCheckBox("Confine caret to text")
+        self.confine_caret.setChecked(settings.get_bool("confine_caret", True))
+        self.normalize_keywords = QCheckBox("Normalize keyword case while typing")
+        self.normalize_keywords.setChecked(settings.get_bool("normalize_keywords", False))
+        self.thumb_line_numbers = QCheckBox("Show line numbers while dragging scroll thumb")
+        self.thumb_line_numbers.setChecked(settings.get_bool("thumb_line_numbers", True))
+        behavior_form.addRow("Auto-indent mode:", self.auto_indent)
+        for control in (self.confine_caret, self.normalize_keywords, self.thumb_line_numbers):
+            behavior_form.addRow(control)
+        groups.addWidget(behavior)
+
+        keywords = QGroupBox("Keywords and syntax colors")
+        keywords_form = QFormLayout(keywords)
+        self.keyword_category = QComboBox()
+        self.keyword_category.addItems(list(self._keywords))
+        self.keyword_foreground = QLineEdit()
+        self.keyword_background = QLineEdit()
+        self.keyword_style = QComboBox()
+        self.keyword_style.addItems(["Default", "Normal", "Bold", "Italic", "Bold italic"])
+        keywords_form.addRow("Item:", self.keyword_category)
+        keywords_form.addRow("Foreground color:", self._color_row(self.keyword_foreground))
+        keywords_form.addRow("Background color:", self._color_row(self.keyword_background))
+        keywords_form.addRow("Font style:", self.keyword_style)
+        self.keyword_category.currentTextChanged.connect(self._load_keyword)
+        self._load_keyword(self.keyword_category.currentText())
+        groups.addWidget(keywords)
+
+        fonts = QGroupBox("Fonts and colors")
+        fonts_form = QFormLayout(fonts)
+        self.control = QComboBox()
+        self.control.addItems(list(self._backgrounds))
+        self.control_background = QLineEdit()
+        self.font_button = QPushButton("Set font…")
+        self.font_button.clicked.connect(self._choose_font)
+        self.font_name = QLabel(self.editor_font.family() or "System monospace")
+        fonts_form.addRow("Control:", self.control)
+        fonts_form.addRow("Background color:", self._color_row(self.control_background))
+        font_row = QWidget()
+        font_layout = QHBoxLayout(font_row)
+        font_layout.setContentsMargins(0, 0, 0, 0)
+        font_layout.addWidget(self.font_button)
+        font_layout.addWidget(self.font_name, 1)
+        fonts_form.addRow("Source code font:", font_row)
+        self.control.currentTextChanged.connect(self._load_control)
+        self._load_control(self.control.currentText())
+        groups.addWidget(fonts)
+
+        tabs = QGroupBox("Tabs")
+        tabs_form = QFormLayout(tabs)
+        self.tab_size = QSpinBox()
+        self.tab_size.setRange(1, 16)
+        self.tab_size.setValue(settings.get_int("tab_size", 8))
+        self.tabs_to_spaces = QCheckBox("Convert tabs to spaces while typing")
+        self.tabs_to_spaces.setChecked(settings.get_bool("tabs_to_spaces", True))
+        tabs_form.addRow("Tab size:", self.tab_size)
+        tabs_form.addRow(self.tabs_to_spaces)
+        groups.addWidget(tabs)
+
+        numbers = QGroupBox("Line numbers")
+        numbers_form = QFormLayout(numbers)
+        self.line_style = QComboBox()
+        self.line_style.addItems(["Decimal", "Hexadecimal"])
+        self.line_style.setCurrentText(settings.get_str("line_style", "Decimal"))
+        self.line_start = QSpinBox()
+        self.line_start.setRange(0, 1000000)
+        self.line_start.setValue(settings.get_int("line_start", 1))
+        numbers_form.addRow("Style:", self.line_style)
+        numbers_form.addRow("Start at:", self.line_start)
+        groups.addWidget(numbers)
+
+        association = QGroupBox("File associations")
+        association_row = QHBoxLayout(association)
+        self.associate_files = QPushButton("Associate .asm and .inc files")
+        self.associate_files.setEnabled(sys.platform == "win32")
+        if sys.platform != "win32":
+            self.associate_files.setToolTip("File association is available in the Windows build")
+        self.associate_files.clicked.connect(self._associate_files)
+        association_row.addWidget(self.associate_files)
+        association_row.addStretch(1)
+        groups.addWidget(association)
+
+        application = QGroupBox("Application")
+        form = QFormLayout(application)
         self.theme = QComboBox()
         for key, label in CHOICES:
             self.theme.addItem(label, key)
@@ -255,7 +364,6 @@ class OptionsDialog(QDialog):
         self.max_steps.setRange(1000, 1_000_000_000)
         self.max_steps.setSingleStep(100_000)
         self.max_steps.setValue(max_steps)
-        form = QFormLayout()
         form.addRow("&Theme:", self.theme)
         form.addRow("Editor &font size:", self.font_size)
         form.addRow("&Step limit for Run:", self.max_steps)
@@ -267,12 +375,145 @@ class OptionsDialog(QDialog):
         )
         self.reduce_motion.setChecked(reduce_motion)
         form.addRow(self.reduce_motion)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        groups.addWidget(application)
+        groups.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(content)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close | QDialogButtonBox.Reset)
+        buttons.button(QDialogButtonBox.Close).clicked.connect(self.accept)
+        buttons.button(QDialogButtonBox.Reset).clicked.connect(self.reset_all)
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
+        layout.addWidget(scroll)
         layout.addWidget(buttons)
+
+    def _color_row(self, field: QLineEdit) -> QWidget:
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        button = QPushButton("Choose…")
+        button.clicked.connect(lambda: self._choose_color(field))
+        layout.addWidget(field, 1)
+        layout.addWidget(button)
+        return row
+
+    def _choose_color(self, field: QLineEdit) -> None:
+        color = QColorDialog.getColor(QColor(field.text()), self, "Choose color")
+        if color.isValid():
+            field.setText(color.name())
+
+    def _choose_font(self) -> None:
+        font, chosen = QFontDialog.getFont(
+            self.editor_font, self, "Source code font", QFontDialog.MonospacedFonts
+        )
+        if chosen:
+            self.editor_font = font
+            self.font_name.setText(font.family())
+            self.font_size.setValue(font.pointSize())
+
+    def _load_keyword(self, name: str) -> None:
+        previous = getattr(self, "_current_keyword", None)
+        if previous:
+            self._keywords[previous] = {
+                "fg": self.keyword_foreground.text().strip(),
+                "bg": self.keyword_background.text().strip(),
+                "style": self.keyword_style.currentText(),
+            }
+        values = self._keywords[name]
+        self.keyword_foreground.setText(values["fg"])
+        self.keyword_background.setText(values["bg"])
+        self.keyword_style.setCurrentText(values["style"])
+        self._current_keyword = name
+
+    def _load_control(self, name: str) -> None:
+        previous = getattr(self, "_current_control", None)
+        if previous:
+            self._backgrounds[previous] = self.control_background.text().strip()
+        self.control_background.setText(self._backgrounds[name])
+        self._current_control = name
+
+    def values(self) -> dict[str, object]:
+        self._load_keyword(self.keyword_category.currentText())
+        self._load_control(self.control.currentText())
+        values: dict[str, object] = {
+            "auto_indent": self.auto_indent.currentText(),
+            "confine_caret": self.confine_caret.isChecked(),
+            "normalize_keywords": self.normalize_keywords.isChecked(),
+            "thumb_line_numbers": self.thumb_line_numbers.isChecked(),
+            "tab_size": self.tab_size.value(),
+            "tabs_to_spaces": self.tabs_to_spaces.isChecked(),
+            "line_style": self.line_style.currentText(),
+            "line_start": self.line_start.value(),
+            "editor_font": self.editor_font.toString(),
+        }
+        for name, fields in self._keywords.items():
+            for key, value in fields.items():
+                values[f"syntax/{name}/{key}"] = value
+        for name, value in self._backgrounds.items():
+            values[f"background/{name}"] = value
+        return values
+
+    def accept(self) -> None:
+        values = self.values()
+        for key, value in values.items():
+            is_color = key.startswith("background/") or (
+                key.startswith("syntax/") and key.rsplit("/", 1)[-1] in {"fg", "bg"}
+            )
+            if is_color:
+                if value and not QColor(str(value)).isValid():
+                    QMessageBox.warning(
+                        self, "Invalid color", f"'{value}' is not a color for {key}"
+                    )
+                    return
+        super().accept()
+
+    def reset_all(self) -> None:
+        self.auto_indent.setCurrentText("Follow previous line")
+        self.confine_caret.setChecked(True)
+        self.normalize_keywords.setChecked(False)
+        self.thumb_line_numbers.setChecked(True)
+        self.tab_size.setValue(8)
+        self.tabs_to_spaces.setChecked(True)
+        self.line_style.setCurrentText("Decimal")
+        self.line_start.setValue(1)
+        self._keywords = {name: {"fg": "", "bg": "", "style": "Default"} for name in self._keywords}
+        self._backgrounds = {name: "" for name in self._backgrounds}
+        self._current_keyword = None
+        self._current_control = None
+        self._load_keyword(self.keyword_category.currentText())
+        self._load_control(self.control.currentText())
+        self.editor_font = fixed_font()
+        self.font_name.setText("System monospace")
+        self.theme.setCurrentIndex(max(self.theme.findData(theme.DEFAULT_THEME), 0))
+        self.font_size.setValue(11)
+        self.show_welcome.setChecked(True)
+        self.max_steps.setValue(100_000_000)
+        self.reduce_motion.setChecked(False)
+
+    def _associate_files(self) -> None:
+        if sys.platform != "win32":
+            return
+        try:
+            import winreg
+
+            command = (
+                f'"{sys.executable}" "%1"'
+                if getattr(sys, "frozen", False)
+                else f'"{sys.executable}" -m emu32 "%1"'
+            )
+            root = r"Software\Classes"
+            for extension in (".asm", ".inc"):
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, root + "\\" + extension) as key:
+                    winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "emu32.source")
+            with winreg.CreateKey(
+                winreg.HKEY_CURRENT_USER, root + r"\emu32.source\shell\open\command"
+            ) as key:
+                winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
+        except OSError as error:
+            QMessageBox.warning(self, "File association", f"Could not associate files: {error}")
+            return
+        QMessageBox.information(self, "File association", ".asm and .inc files now open in emu32")
 
 
 def component_versions() -> list[tuple[str, str, str]]:

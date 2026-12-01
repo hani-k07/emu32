@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from emu32.cpu_mode import CpuMode
 from emu32.emulator.core import extended_to_float
-from emu32.gui import theme
+from emu32.gui import settings, theme
 from emu32.gui.code_editor import CodeEditor
 from emu32.gui.fade import fader
 from emu32.gui.models import CHANGED_MARK
@@ -392,6 +392,7 @@ class TextScreenView(QWidget):
         self.cursor = (0, 0)
         self.version = -1
         self._colors = [QColor(value) for value in TEXT_SCREEN_COLORS]
+        self.background_override: QColor | None = None
 
     def _cell_size(self) -> tuple[int, int]:
         metrics = QFontMetrics(self.font())
@@ -423,7 +424,7 @@ class TextScreenView(QWidget):
         width, height = self._cell_size()
         ascent = QFontMetrics(self.font()).ascent()
         painter = QPainter(self)
-        painter.fillRect(self.rect(), self._colors[0])
+        painter.fillRect(self.rect(), self.background_override or self._colors[0])
         for row in range(ROWS):
             y = row * height
             for column in range(COLUMNS):
@@ -504,6 +505,16 @@ class ScreenPanel(QWidget):
         layout.addWidget(self.status)
         self.input.returnPressed.connect(self._submit)
         self.send.clicked.connect(self._submit)
+        self.apply_options()
+
+    def apply_options(self) -> None:
+        screen = settings.get_str("background/Screen", "")
+        self.view.background_override = QColor(screen) if QColor(screen).isValid() else None
+        self.view.update()
+        output = settings.get_str("background/Output", "")
+        self.output.setStyleSheet(
+            f"background-color: {output};" if QColor(output).isValid() else ""
+        )
 
     def _submit(self) -> None:
         text = self.input.text()

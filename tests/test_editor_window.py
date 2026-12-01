@@ -5,14 +5,15 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
+from emu32.cpu_mode import MODELS
 from emu32.gui import errors, settings, theme
 from emu32.gui.dialogs import NewFileDialog, WelcomeDialog
 from emu32.gui.editor_window import EditorWindow
 from emu32.gui.templates import TEMPLATES
 from emu32.session import Session
 
-GOOD = ".code\nmain PROC\n    mov eax, 5\n    add eax, 3\n    ret\nmain ENDP\nEND main\n"
-BAD = ".code\nmain PROC\n    mov eax, 5\n    foo eax\n    mov ebx, nowhere\n    ret\nmain ENDP\n"
+GOOD = "org 100h\nmain:\n    mov eax, 5\n    add eax, 3\n    ret\n"
+BAD = "org 100h\nmain:\n    mov eax, 5\n    foo eax\n    mov ebx, nowhere\n    ret\n"
 
 
 def quiet_window(qtbot, monkeypatch):
@@ -51,7 +52,7 @@ def test_compile_success_reports_size_and_instructions(window):
     assert program is not None
     text = window.messages.item(0).text()
     assert f"{len(program.code)} bytes of code" in text and "3 instructions" in text
-    assert "(Flat 32-bit)" in text
+    assert "(32-bit)" in text
 
 
 def test_compile_errors_are_listed_and_jump_to_the_line(window, qtbot):
@@ -140,7 +141,7 @@ def test_clean_close_removes_autosave(window):
 
 
 def test_compile_jumps_to_the_open_quote(window):
-    doc = window.add_document(".data\n  message db 'unfinished\n.code\nret")
+    doc = window.add_document("org 100h\n  message db 'unfinished\nret")
     assert window.compile() is None
     assert doc.current_line() == 2 and doc.textCursor().positionInBlock() == 13
     assert "column 14" in window.messages.item(0).text()
@@ -148,28 +149,26 @@ def test_compile_jumps_to_the_open_quote(window):
 
 @pytest.mark.parametrize(("key", "intel"), list(TEMPLATES))
 def test_every_template_assembles(key, intel):
-    # The dialog turns Intel syntax off for COM and EXE programs.
-    intel = intel and key not in ("org32", "com", "exe")
-    program = Session().compile(TEMPLATES[(key, intel)], intel_syntax=intel)
-    if key in ("com", "exe"):
-        assert program.mode.key == key
+    session = Session()
+    session.model_override = MODELS[key]
+    program = session.compile(TEMPLATES[(key, intel)], intel_syntax=intel)
+    assert program.mode.key == key
 
 
 def test_new_file_dialog_defaults_to_org32(qtbot):
     dialog = NewFileDialog()
     qtbot.addWidget(dialog)
     assert dialog.template_key() == "org32"
-    assert ".386\norg 100h" in dialog.source()
-    assert not dialog.intel.isEnabled()
+    assert "org 100h" in dialog.source()
+    assert ".386" not in dialog.source()
 
 
 def test_new_file_dialog(qtbot):
     dialog = NewFileDialog()
     qtbot.addWidget(dialog)
-    dialog.findChild(type(dialog.group.buttons()[0]), "library").setChecked(True)
-    dialog.intel.setChecked(True)
-    assert dialog.template_key() == "library"
-    assert dialog.source() == TEMPLATES[("library", True)]
+    dialog.findChild(type(dialog.group.buttons()[0]), "org16").setChecked(True)
+    assert dialog.template_key() == "org16"
+    assert dialog.source() == TEMPLATES[("org16", False)]
 
 
 def test_welcome_dialog_choices(qtbot):
@@ -185,16 +184,17 @@ def test_welcome_dialog_choices(qtbot):
 def test_examples_open_and_compile(window):
     groups = [a.menu() for a in window.examples_menu.actions() if a.menu()]
     assert [g.title().replace("&", "") for g in groups] == [
-        "32-bit classroom programs", "COM programs (8086 lab)",
-        "EXE programs", "32-bit flat programs",
-    ]  # fmt: skip
-    com = {a.text(): a for a in groups[1].actions()}
-    action = com["hello world  (Basic)"]
-    assert "int 21h" in action.toolTip()
+        "32-bit classroom programs",
+        "16-bit classroom programs",
+    ]
+    classroom_16 = {a.text(): a for a in groups[1].actions()}
+    action = classroom_16["array sum  (Basic)"]
+    assert "16-bit" in action.toolTip()
     action.trigger()
-    assert window.current().title == "hello_world.asm"
+    window.model_box.setCurrentIndex(window.model_box.findData("org16"))
+    assert window.current().title == "array_sum.asm"
     program = window.compile()
-    assert program is not None and program.mode.key == "com"
+    assert program is not None and program.mode.key == "org16"
 
 
 def test_breakpoints_and_bookmarks_follow_their_lines(window):
@@ -286,19 +286,16 @@ def test_toolbar_icons_follow_the_theme(window):
     window.switch_theme("dark")
 
 
-def test_model_box_overrides_detection_and_warns(window):
+def test_model_box_selects_register_width(window):
     window.add_document("org 100h\nmov ax, 1\nret\n")
     window._update_model_label()
-    assert window.model_label.text() == "COM (auto)"
-    assert window.compile().mode.key == "com"
-    window.model_box.setCurrentIndex(window.model_box.findData("exe"))
-    assert window.model_label.text() == "EXE (source looks COM)"
-    program = window.compile()
-    assert program.mode.key == "exe"
-    texts = [window.messages.item(i).text() for i in range(window.messages.count())]
-    assert any("looks like a COM program" in t for t in texts)
+    assert window.model_label.text() == "32-bit"
+    assert window.compile().mode.key == "org32"
+    window.model_box.setCurrentIndex(window.model_box.findData("org16"))
+    assert window.model_label.text() == "16-bit"
+    assert window.compile().mode.key == "org16"
     window.model_box.setCurrentIndex(0)
-    assert window.compile().mode.key == "com"
+    assert window.compile().mode.key == "org32"
 
 
 def test_status_bar_shows_build_state_position_and_file(window):
