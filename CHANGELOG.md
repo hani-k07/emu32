@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org). Historical entries below
 describe the behavior of their original releases; the current classroom mode is
-documented in the latest Unreleased entry.
+documented in the latest version entry.
 
 ## 0.17.0 (2026-12-02)
 
@@ -17,9 +17,9 @@ documented in the latest Unreleased entry.
 - Confirm the bottom-left "Created by UaK" credit in the running editor; rewrite the
   README and help for the new classroom workflow.
 - Pass 614 local tests and the Windows/Linux CI and distribution checks.
-- Keep only the newest published GitHub release, v0.16.1, following the owner's earlier
-  request. Remove eight remote tags below v0.13.0 after explicit approval; retain tags
-  v0.13.0 and newer.
+- Keep only the newest published GitHub release: v0.16.1 before this release, then
+  v0.17.0 after publication. Remove eight remote tags below v0.13.0 after explicit
+  approval; retain tags v0.13.0 and newer.
 
 
 ## Unreleased (2026-11-30)

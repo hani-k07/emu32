@@ -5,7 +5,10 @@
 Use a minor version because the new 16-bit classroom mode, directive-free source
 workflow, and expanded Options are user-visible features. Main fast-forwards from
 feat/b8-polish, and the v0.17.0 tag triggers the existing verified Windows/Linux
-release pipeline. The former v0.16.1 release predates these features.
+release pipeline. The former v0.16.1 release predates these features. After v0.17.0
+passed publication and asset checks, delete its superseded v0.16.1 GitHub release
+under the owner's standing newest-only instruction. Retain the v0.16.1 tag as a
+historical version marker; it is newer than the v0.13.0 cutoff.
 
 ## 2026-12-02 — Select CPU width in the editor, without source directives
 
