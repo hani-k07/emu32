@@ -69,7 +69,7 @@ BLOCKED_PATHS = [
 ]
 
 # These files must name the forbidden strings in order to block them.
-CONTENT_EXEMPT = {".gitignore", "scripts/check_repo_rules.py", "tests/test_repo_rules.py"}
+CONTENT_EXEMPT = {".gitignore", "scripts/check_repo_rules.py"}
 
 
 def path_blocked(path: str) -> bool:

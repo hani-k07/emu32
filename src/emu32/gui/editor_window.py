@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
 
-from PySide6.QtCore import QByteArray, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
@@ -33,7 +31,7 @@ from PySide6.QtWidgets import (
 
 from emu32 import PRODUCT_NAME, __version__
 from emu32.assembler import AssemblyError, Program
-from emu32.cpu_mode import MODELS
+from emu32.cpu_mode import IRVINE32_MODEL, MODELS, NEW_FILE_MODES
 from emu32.gui import fade, settings, theme
 from emu32.gui.code_editor import CodeEditor
 from emu32.gui.dialogs import (
@@ -45,7 +43,6 @@ from emu32.gui.dialogs import (
     check_local_path,
     read_source,
 )
-from emu32.gui.help_window import show_help
 from emu32.gui.icons import icon
 from emu32.gui.tools import show_tool
 from emu32.session import Session
@@ -58,60 +55,16 @@ def _count(number: int, word: str) -> str:
     return f"{number:,} {word}{'' if number == 1 else 's'}"
 
 
-EXAMPLE_GROUPS = (
-    ("org32", "32-bit &classroom programs"),
-    ("org16", "16-bit &classroom programs"),
-)
-
-
-@dataclass(frozen=True)
-class Example:
-    group: str
-    path: Path
-    description: str  # the file's first comment line
-    level: str  # "Basic" or "Intermediate", from its "; Level:" line
-
-    @property
-    def title(self) -> str:
-        return self.path.stem.replace("_", " ")
-
-    @property
-    def label(self) -> str:
-        return f"{self.title}  ({self.level})"
-
-
-def examples() -> list[Example]:
-    """Bundled examples, with the primary classroom model first."""
-    found = []
-    for group, _title in EXAMPLE_GROUPS:
-        folder = resources.files("emu32") / "examples" / group
-        for entry in sorted(folder.iterdir(), key=lambda e: e.name):
-            if not entry.name.endswith(".asm"):
-                continue
-            path = Path(str(entry))
-            header = path.read_text(encoding="utf-8").splitlines()[:2]
-            description = header[0].lstrip("; ").strip() if header else ""
-            level = header[1].partition("Level:")[2].strip() if len(header) > 1 else ""
-            found.append(Example(group, path, description, level or "Basic"))
-    return found
-
-
-def example_files() -> list[Path]:
-    return [example.path for example in examples()]
-
-
 class Document(CodeEditor):
     """One tab: the editor plus where the text lives and which syntax it uses."""
 
-    def __init__(self, path: Path | None, intel: bool, title: str, parent=None) -> None:
-        super().__init__(parent)
+    def __init__(self, path: Path | None, intel: bool, title: str, mode_key: str) -> None:
+        super().__init__()
+        self.mode_key = mode_key
         self.path = path
         self.intel = intel
         self.title = title
         self.confirm_save_path = False
-
-    def is_blank(self) -> bool:
-        return not self.document().isModified() and not self.toPlainText()
 
     def display_name(self) -> str:
         return self.path.name if self.path else self.title
@@ -224,17 +177,6 @@ class EditorWindow(QMainWindow):
             ),
             "ascii": self._action("&ASCII table", lambda: show_tool(self, "ascii")),
             "options": self._action("&Options...", self.options_dialog, icon_name="options"),
-            "tutorial": self._action("&Quick start tutorial", self.show_quick_start, "F1", "help"),
-            "reference": self._action("&Syntax reference", lambda: show_help(self, "syntax")),
-            "instructions": self._action(
-                "&Instruction reference", lambda: show_help(self, "instructions")
-            ),
-            "visual_studio": self._action(
-                "Coming from &Visual Studio", lambda: show_help(self, "visual_studio")
-            ),
-            "classroom": self._action(
-                "Writing classroom programs", lambda: show_help(self, "classroom")
-            ),
             "welcome": self._action("&Welcome window", self.show_welcome),
             "about": self._action(f"&About {PRODUCT_NAME}", self.show_about, icon_name="about"),
         }
@@ -246,7 +188,6 @@ class EditorWindow(QMainWindow):
         file_menu = bar.addMenu("&File")
         file_menu.addActions([a["new"], a["open"]])
         self.recent_menu = file_menu.addMenu("&Recent files")
-        self.examples_menu = file_menu.addMenu("E&xamples")
         file_menu.addSeparator()
         file_menu.addActions([a["save"], a["save_as"], a["save_listing"], a["close"]])
         file_menu.addSeparator()
@@ -267,27 +208,10 @@ class EditorWindow(QMainWindow):
         bar.addMenu("Ma&th").addActions([a["calculator"], a["converter"]])
         bar.addMenu("A&SCII codes").addAction(a["ascii"])
         help_menu = bar.addMenu("&Help")
-        help_menu.addActions(
-            [
-                a["tutorial"],
-                a["reference"],
-                a["instructions"],
-                a["visual_studio"],
-                a["classroom"],
-                a["welcome"],
-            ]
-        )
+        help_menu.addAction(a["welcome"])
         help_menu.addSeparator()
         help_menu.addActions([a["options"], a["about"]])
         self._fill_recent_menu()
-        menus = {group: self.examples_menu.addMenu(title) for group, title in EXAMPLE_GROUPS}
-        for example in examples():
-            action = self._action(example.label, lambda p=example.path: self.open_example(p))
-            action.setToolTip(example.description)
-            action.setStatusTip(example.description)
-            menus[example.group].addAction(action)
-        for menu in menus.values():
-            menu.setToolTipsVisible(True)
 
     def _build_toolbar(self) -> None:
         bar = self.addToolBar("Main")
@@ -297,14 +221,6 @@ class EditorWindow(QMainWindow):
         bar.setMovable(False)
         a = self.act
         bar.addActions([a["new"], a["open"]])
-        examples = QToolButton()
-        examples.setText("Examples")
-        examples.setIcon(icon("examples"))
-        examples.setProperty("icon_name", "examples")
-        examples.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        examples.setMenu(self.examples_menu)
-        examples.setPopupMode(QToolButton.InstantPopup)
-        bar.addWidget(examples)
         save = QToolButton()
         save.setDefaultAction(a["save"])
         save.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
@@ -314,15 +230,13 @@ class EditorWindow(QMainWindow):
         save.setPopupMode(QToolButton.MenuButtonPopup)
         bar.addWidget(save)
         bar.addSeparator()
-        # The selected mode determines register width; source files start at ORG 100h.
         self.model_box = QComboBox()
         self.model_box.setObjectName("model_box")
-        for key, text in (("org32", "32-bit"), ("org16", "16-bit")):
-            self.model_box.addItem(text, key)
-        self.model_box.setToolTip("Choose 16-bit or 32-bit for the current classroom program")
-        saved_mode = settings.get_str("program_mode", "org32")
-        self.model_box.setCurrentIndex(max(self.model_box.findData(saved_mode), 0))
-        self.session.model_override = MODELS[self.model_box.currentData()]
+        for key, text in NEW_FILE_MODES:
+            self.model_box.addItem(text.replace("&", ""), key)
+        self.model_box.setToolTip("Program mode for the active file")
+        self.model_box.setEnabled(False)
+        self.session.model_override = IRVINE32_MODEL
         self.model_box.currentIndexChanged.connect(self._model_changed)
         model = QWidget()
         column = QVBoxLayout(model)
@@ -334,8 +248,7 @@ class EditorWindow(QMainWindow):
         bar.addWidget(model)
         bar.addActions([a["compile"], a["emulate"]])
         bar.addSeparator()
-        bar.addActions([a["calculator"], a["converter"], a["options"], a["tutorial"], a["about"]])
-        a["tutorial"].setIconText("Help")
+        bar.addActions([a["calculator"], a["converter"], a["options"], a["about"]])
         a["about"].setIconText("About")
         a["options"].setIconText("Options")
 
@@ -357,17 +270,20 @@ class EditorWindow(QMainWindow):
         self._doc(method)
 
     def add_document(
-        self, text: str, path: Path | None = None, intel: bool = False, title: str | None = None
+        self,
+        text: str,
+        path: Path | None = None,
+        intel: bool = False,
+        title: str | None = None,
+        *,
+        mode_key: str | None = None,
     ) -> Document:
-        # A blank, unchanged start document gives way to the first real one.
-        docs = self.documents()
-        if len(docs) == 1 and docs[0].path is None and docs[0].is_blank():
-            self.tabs.removeTab(0)
-            docs[0].deleteLater()
         if title is None:
             self._untitled += 1
             title = f"untitled{self._untitled}.asm"
-        doc = Document(path, intel, title)
+        if mode_key is None:
+            mode_key = settings.file_mode(path) if path else None
+        doc = Document(path, intel, title, mode_key or IRVINE32_MODEL.key)
         doc.setPlainText(text)
         doc.document().setModified(False)
         doc.zoom(self.font_size - doc.font().pointSize())
@@ -394,8 +310,8 @@ class EditorWindow(QMainWindow):
     def new_file_dialog(self) -> None:
         dialog = NewFileDialog(self)
         if dialog.exec():
-            self.model_box.setCurrentIndex(self.model_box.findData(dialog.template_key()))
-            self.add_document(dialog.source())
+            mode_key = dialog.mode_key()
+            self.add_document("org 100h\n" if mode_key == "org16" else "", mode_key=mode_key)
 
     def open_dialog(self) -> None:
         start = str(self.current().path.parent) if self.current() and self.current().path else ""
@@ -421,10 +337,6 @@ class EditorWindow(QMainWindow):
             )
         self._remember(path)
         return doc
-
-    def open_example(self, path: Path) -> Document:
-        text = path.read_text(encoding="utf-8")
-        return self.add_document(text, title=path.name)
 
     def save(self, doc: Document | None = None) -> bool:
         doc = doc or self.current()
@@ -454,6 +366,7 @@ class EditorWindow(QMainWindow):
         doc.confirm_save_path = False
         doc.document().setModified(False)
         self._update_tab(doc)
+        settings.set_file_mode(doc.path, doc.mode_key)
         self._remember(doc.path)
         self.statusBar().showMessage(f"Saved {doc.path}", 5000)
         return True
@@ -519,6 +432,11 @@ class EditorWindow(QMainWindow):
     def _current_changed(self, _index: int) -> None:
         doc = self.current()
         self.find_dialog.editor = doc
+        self.model_box.setEnabled(doc is not None)
+        if doc:
+            with QSignalBlocker(self.model_box):
+                self.model_box.setCurrentIndex(self.model_box.findData(doc.mode_key))
+        self.session.model_override = self.model_override()
         self._update_title()
         self._update_position()
         self._update_model_label()
@@ -560,12 +478,16 @@ class EditorWindow(QMainWindow):
         self._model_timer.timeout.connect(self._update_model_label)
 
     def model_override(self):
-        key = self.model_box.currentData()
-        return MODELS[key]
+        doc = self.current()
+        return MODELS[doc.mode_key] if doc else IRVINE32_MODEL
 
     def _model_changed(self, _index: int) -> None:
+        doc = self.current()
+        if doc is not None:
+            doc.mode_key = self.model_box.currentData()
+            if doc.path:
+                settings.set_file_mode(doc.path, doc.mode_key)
         self.session.model_override = self.model_override()
-        settings.put("program_mode", self.model_box.currentData())
         self._update_model_label()
 
     def _update_model_label(self) -> None:
@@ -654,7 +576,7 @@ class EditorWindow(QMainWindow):
             doc.intel,
             doc.breakpoint_lines(),
             doc.display_name(),
-            model=self.model_override(),
+            model=MODELS[doc.mode_key],
         )
         if loaded:
             self.emulator.show()
@@ -739,20 +661,8 @@ class EditorWindow(QMainWindow):
     def handle_welcome_choice(self, choice: str | None) -> None:
         if choice == "new":
             self.new_file_dialog()
-        elif choice == "examples":
-            found = examples()
-            group_names = {"org16": "16-bit", "org32": "32-bit"}
-            names = [f"{group_names[e.group]}: {e.label} - {e.description}" for e in found]
-            name, ok = QInputDialog.getItem(self, "Code examples", "Example:", names, 0, False)
-            if ok:
-                self.open_example(found[names.index(name)].path)
-        elif choice == "tutorial":
-            self.show_quick_start()
         elif choice:
             self.open_file(choice)
-
-    def show_quick_start(self) -> None:
-        show_help(self, "quickstart")
 
     def show_about(self) -> None:
         AboutDialog(self).exec()
@@ -800,6 +710,7 @@ class EditorWindow(QMainWindow):
                     "path": str(doc.path or ""),
                     "title": doc.display_name(),
                     "intel": doc.intel,
+                    "mode": doc.mode_key,
                 }
             )
         for old in folder.glob("*.asm"):
@@ -865,7 +776,10 @@ class EditorWindow(QMainWindow):
                 or ":" in path.name
             ):
                 path = None
-            recovered.append((text, path, entry["intel"], entry["title"]))
+            mode_key = entry.get("mode")
+            if not isinstance(mode_key, str) or mode_key not in dict(NEW_FILE_MODES):
+                mode_key = None
+            recovered.append((text, path, entry["intel"], entry["title"], mode_key))
         partial = len(recovered) != len(entries)
         if partial and not self._archive_recovery(index.parent):
             return 0
@@ -873,8 +787,8 @@ class EditorWindow(QMainWindow):
             if not partial:
                 self.clear_autosave()
             return 0
-        for text, path, intel, title in recovered:
-            doc = self.add_document(text, path, intel, title=title)
+        for text, path, intel, title, mode_key in recovered:
+            doc = self.add_document(text, path, intel, title=title, mode_key=mode_key)
             # Recovery can suggest a location, but cannot authorize writes there.
             doc.confirm_save_path = True
             doc.document().setModified(True)

@@ -133,6 +133,7 @@ MODE32 = ProgramModel(
     ),
 )
 FLAT_MODEL = MODE32
+IRVINE32_MODEL = replace(FLAT_MODEL, name="32-bit Irvine32", key="irvine32")
 ORG32_MODEL = replace(
     MODE32,
     name="ORG 32-bit",
@@ -218,7 +219,12 @@ ORG16_MODEL = replace(
     ),
 )
 EXE_MODEL = _model_16("exe")
+NEW_FILE_MODES = (
+    ("irvine32", "&32-bit Irvine32"),
+    ("org16", "&16-bit DOS"),
+)
 MODELS = {
+    "irvine32": IRVINE32_MODEL,
     "org16": ORG16_MODEL,
     "org32": ORG32_MODEL,
     "com": COM_MODEL,

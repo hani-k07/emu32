@@ -2,13 +2,13 @@
 
 ## Source and mode selection
 
-The editor toolbar selects `ORG16_MODEL` or `ORG32_MODEL`. Both classroom models accept `org 100h`, instructions and labels, a plain entry `ret`, and inline `DB`/`DW`/`DD` declarations. The source does not choose CPU width. The selected model is passed from `EditorWindow` through `Session.compile` to the assembler. The assembler rejects a missing `org 100h`, section/mode directives, and 32-bit register names in 16-bit mode with line-specific diagnostics.
+New File selects `ORG16_MODEL` or `IRVINE32_MODEL` for the document. The toolbar follows that selection and can change the current document's mode. The editor passes the mode through `Session.compile` and into the debugger. Local settings remember saved file modes, and autosave records each recovered tab's mode.
 
-`src/emu32/assembler/cleaner.py` normalizes source while retaining line numbers. `masm_pre.py` expands supported constructs under a work budget. `data_pass.py` bounds allocation before building data. `encode.py` lays code and data out in source order and runs successive passes until instruction and variable addresses settle. Keystone emits x86 bytes. Capstone decodes them for the listing and source map. The core retains older parser models for regression fixtures, but the editor exposes only the two classroom modes and rejects old-format source there.
+`src/emu32/assembler/cleaner.py` normalizes source while retaining line numbers. `masm_pre.py` expands supported constructs under a work budget. `data_pass.py` bounds allocation before building data. In Irvine32 mode, `encode.py` places recognized declarations in the data region and instructions in the code region. Explicit MASM sections work as well. Inline ORG programs use successive passes to settle instruction and variable addresses. Keystone emits x86 bytes and Capstone decodes them for the listing and source map.
 
 ## CPU, registers and memory
 
-`src/emu32/cpu_mode.py` defines both modes. ORG16 uses Unicorn's 16-bit x86 mode and a 64 KiB real-mode image; default calls, returns, loop counters, and stack operations are 16-bit. ORG32 uses Unicorn's 32-bit x86 mode at guest address 100h; its inline image is 64 KiB and it has a separate 1 MiB stack plus exit/helper stub pages. Both modes share code and inline data in a bounded guest image. The 16-bit model reserves a helper stub area above program data. A loader-pushed return address makes entry `ret` end the program.
+`src/emu32/cpu_mode.py` defines the memory layout and register width. ORG16 uses a 64 KiB real-mode image and reserves a helper stub area above program data. Irvine32 uses distinct code, data, stack and runtime stub regions. Legacy 32-bit sources beginning with `ORG` use the inline ORG32 layout. A loader-pushed return address makes entry `ret` end the program.
 
 Unicorn executes guest instructions, registers and flags. In 32-bit mode, AX is the low half of EAX and AH/AL are its byte aliases. In 16-bit mode, the source validator accepts AX/BX/CX/DX/SI/DI/BP/SP and byte aliases, and rejects EAX-family names. The register display uses the selected model's names and widths.
 
@@ -26,6 +26,6 @@ Unicorn executes guest instructions, registers and flags. In 32-bit mode, AX is 
 
 ## Packaging and assets
 
-`src/emu32/gui/emu32.svg` is the original chip-and-anvil icon. `gui/logo.py` renders it for windows and About. `scripts/make_icon.py` exports SVG, PNG, Windows ICO, and installer bitmap sizes. The README images under `docs/images/` were captured from the running Qt app after the mode and Options changes.
+`src/emu32/gui/emu32.svg` is the original chip-and-anvil icon. `gui/logo.py` renders it for windows and About. `scripts/make_icon.py` exports SVG, PNG, Windows ICO, and installer bitmap sizes.
 
-The PyInstaller spec builds Windows and Linux distributions. The existing public `v0.16.1` ZIP predates this branch's changes; source and CI builds are current. Native libraries execute in the same application process, which limits crash containment. See [SECURITY.md](SECURITY.md).
+The PyInstaller spec builds Windows and Linux distributions. Native libraries execute in the same application process, which limits crash containment. See [SECURITY.md](SECURITY.md).

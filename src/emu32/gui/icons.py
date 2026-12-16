@@ -54,18 +54,6 @@ def _open(p: QPainterPath) -> None:
     p.quadTo(3, 19.5, 3, 18)
 
 
-def _examples(p: QPainterPath) -> None:
-    # An open book.
-    p.moveTo(12, 7)
-    p.quadTo(8, 4, 3, 5)
-    p.lineTo(3, 18)
-    p.quadTo(8, 17, 12, 20)
-    p.quadTo(16, 17, 21, 18)
-    p.lineTo(21, 5)
-    p.quadTo(16, 4, 12, 7)
-    p.lineTo(12, 20)
-
-
 def _save(p: QPainterPath) -> None:
     p.moveTo(5, 3)
     p.lineTo(16, 3)
@@ -133,14 +121,6 @@ def _options(p: QPainterPath) -> None:
         p.addEllipse(QPointF(knob, y), 2, 2)
 
 
-def _help(p: QPainterPath) -> None:
-    p.addEllipse(QPointF(12, 12), 9, 9)
-    p.moveTo(9.3, 9.5)
-    p.cubicTo(9.5, 6.5, 14.8, 6.5, 14.8, 9.6)
-    p.cubicTo(14.8, 11.6, 12, 11.8, 12, 13.8)
-    p.addEllipse(QPointF(12, 17), 0.3, 0.3)
-
-
 def _about(p: QPainterPath) -> None:
     p.addEllipse(QPointF(12, 12), 9, 9)
     p.moveTo(12, 11)
@@ -201,14 +181,12 @@ def _stop(p: QPainterPath) -> None:
 _ICONS = {
     "new": (_new, "text.primary", None),
     "open": (_open, "warn", None),
-    "examples": (_examples, "syn.register", None),
     "save": (_save, "accent", None),
     "compile": (_compile, "syn.number", None),
     "emulate": (_emulate, "ok", _emulate),
     "calculator": (_calculator, "syn.string", None),
     "converter": (_converter, "syn.string", None),
     "options": (_options, "text.primary", None),
-    "help": (_help, "accent", None),
     "about": (_about, "accent", None),
     "close": (_close, "text.muted", None),
     "reload": (_reload, "accent", _reload_head),

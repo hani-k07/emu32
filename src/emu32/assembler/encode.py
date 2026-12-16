@@ -26,7 +26,15 @@ from emu32.assembler.operands import (
     split_operands,
     substitute_names,
 )
-from emu32.cpu_mode import COM_MODEL, EXE_MODEL, FLAT_MODEL, MODE32, ORG32_MODEL, CpuMode
+from emu32.cpu_mode import (
+    COM_MODEL,
+    EXE_MODEL,
+    FLAT_MODEL,
+    IRVINE32_MODEL,
+    MODE32,
+    ORG32_MODEL,
+    CpuMode,
+)
 
 _PREFIXES = {"rep", "repe", "repz", "repne", "repnz", "lock"}
 # Instructions whose operands legitimately differ in size.
@@ -394,7 +402,7 @@ class _Assembler:
 
     def _data(self, number: int, words: list[str]) -> bool:
         if len(words) > 1 and words[1] in self.structs:
-            if self.section != "data":
+            if self.section != "data" and self.mode is not IRVINE32_MODEL:
                 raise AsmError("data definitions belong in the .data section")
             self._define(words[0], number)
             self._struct_data(number, words[0], words[1], " ".join(words[2:]))
@@ -412,7 +420,11 @@ class _Assembler:
             name, at = words[0].rstrip(":"), 1
         else:
             return False
-        if self.section != "data" and not self.mode.inline_image:
+        if (
+            self.section != "data"
+            and not self.mode.inline_image
+            and self.mode is not IRVINE32_MODEL
+        ):
             raise AsmError("data definitions belong in the .data section")
         directive, operands = words[at], " ".join(words[at + 1 :])
         if directive == "times":
@@ -532,7 +544,8 @@ class _Assembler:
 
     def _label_directive(self, number: int, name: str, type_name: str) -> None:
         """`name LABEL type`: another name and size for the data that follows."""
-        if self.section == "code":
+        typed_data = type_name in _SIZE_OF_TYPE or type_name in self.structs
+        if self.section == "code" and (self.mode is not IRVINE32_MODEL or not typed_data):
             self._code_label(number, name, scope_global=True)
             return
         if type_name in self.structs:
@@ -1108,6 +1121,8 @@ def assemble(
     lines, errors = clean(source)
     if mode is None:
         mode = detect_model(lines, intel_syntax)
+    if mode is IRVINE32_MODEL and lines and lines[0].text.startswith("org "):
+        mode = ORG32_MODEL
     if mode.key in ("org16", "org32"):
         if not lines or lines[0].text != "org 0x100":
             raise AssemblyError([AsmMessage(1, "start the program with ORG 100h")])

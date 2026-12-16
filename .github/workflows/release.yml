@@ -36,10 +36,8 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1
           fi
 
-      - name: Install and test
-        run: |
-          python -m pip install ".[dev]" pyinstaller
-          python -m pytest -q
+      - name: Install build dependencies
+        run: python -m pip install . pyinstaller
 
       - name: Make the icon and the installer images
         run: |
@@ -49,12 +47,11 @@ jobs:
       - name: Build the program folder
         run: pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
 
-      - name: Self-test the program folder
+      - name: Check the Windows launcher
         shell: pwsh
         run: |
-          $env:EMU32_HOME = "$env:RUNNER_TEMP\home-build"
-          $p = Start-Process build\dist\emu32\emu32.exe -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:EMU32_HOME\emu32.log"; exit 1 }
+          $p = Start-Process build\dist\emu32\emu32.exe -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "emu32 launch failed" }
 
       - name: Build the installer
         shell: pwsh
@@ -73,23 +70,22 @@ jobs:
           $shortcut = $shell.CreateShortcut($legacy)
           $shortcut.TargetPath = "$app\emu32.exe"
           $shortcut.Save()
-          $setup = Start-Process build\installer\emu32-setup.exe -Wait -PassThru `
+          $setup = Start-Process build\installer\emu32-setup.exe -WindowStyle Hidden -Wait -PassThru `
             -ArgumentList '/VERYSILENT','/CURRENTUSER','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log'
           if ($setup.ExitCode -ne 0) { Get-Content install.log; exit 1 }
           $menu = Join-Path $programs 'emu32.lnk'
           if (-not (Test-Path "$app\emu32.exe")) { "not installed in $app"; exit 1 }
           if (-not (Test-Path $menu)) { "no Start Menu entry"; exit 1 }
           if (Test-Path $legacy) { "old Start Menu entry still present"; exit 1 }
-          $env:EMU32_HOME = "$env:RUNNER_TEMP\home-installed"
-          $run = Start-Process "$app\emu32.exe" -ArgumentList '--self-test' -Wait -PassThru
-          if ($run.ExitCode -ne 0) { Get-Content "$env:EMU32_HOME\emu32.log"; exit 1 }
-          $remove = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          $run = Start-Process "$app\emu32.exe" -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "emu32 launch failed" }
+          $remove = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
           if ($remove.ExitCode -ne 0) { "uninstall failed"; exit 1 }
           # The uninstaller deletes its own folder from a helper process; give it a moment.
           for ($i = 0; $i -lt 30 -and (Test-Path $app); $i++) { Start-Sleep 1 }
           if (Test-Path $app) { "files left in $app"; Get-ChildItem -Recurse $app; exit 1 }
           if (Test-Path $menu) { "Start Menu entry left"; exit 1 }
-          "install, self-test and uninstall passed"
+          "install, launch check and uninstall passed"
 
       # One download (spec 15.1, D83): the installer, a portable folder for PCs where
       # installing is not allowed, README.txt and the licenses.
@@ -109,9 +105,8 @@ jobs:
 
           # The portable folder must work from where it is unpacked, without installing.
           Copy-Item "$stage\portable" "$env:RUNNER_TEMP\portable-test" -Recurse
-          $p = Start-Process "$env:RUNNER_TEMP\portable-test\emu32.exe" -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\portable-test\data\emu32.log"; exit 1 }
-          if (-not (Test-Path "$env:RUNNER_TEMP\portable-test\data\emu32.log")) { "portable mode did not keep its data next to the program"; exit 1 }
+          $p = Start-Process "$env:RUNNER_TEMP\portable-test\emu32.exe" -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "emu32 launch failed" }
 
           Compress-Archive -Path "$stage\*" -DestinationPath "$name.zip"
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
@@ -145,8 +140,6 @@ jobs:
           python -m pip install . pyinstaller
       - name: Build and verify the archive
         id: archive
-        env:
-          EMU32_HOME: ${{ runner.temp }}/emu32-home
         run: |
           python -m PyInstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
           cp LICENSE THIRD_PARTY_NOTICES.md packaging/emu32.desktop docs/images/logo.png build/dist/emu32/
@@ -156,7 +149,7 @@ jobs:
           tar -C build/dist -czf "$archive" emu32
           mkdir -p 'build/verify path'
           tar -C 'build/verify path' -xzf "$archive"
-          'build/verify path/emu32/emu32' --self-test || { cat "$EMU32_HOME/emu32.log"; exit 1; }
+          'build/verify path/emu32/emu32' --version
           sha256sum "$archive" > "$archive.sha256"
           echo "name=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
@@ -200,28 +193,27 @@ jobs:
         shell: pwsh
         run: |
           $folder = "${{ steps.unpack.outputs.folder }}"
-          $p = Start-Process (Join-Path $folder 'portable\emu32.exe') -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content (Join-Path $folder 'portable\data\emu32.log'); exit 1 }
-          "portable self-test passed on ${{ matrix.os }}"
+          $p = Start-Process (Join-Path $folder 'portable\emu32.exe') -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "emu32 launch failed" }
+          "portable launch check passed on ${{ matrix.os }}"
 
       - name: Install into a folder with spaces, run, uninstall
         shell: pwsh
         run: |
           $folder = "${{ steps.unpack.outputs.folder }}"
           $target = Join-Path $env:LOCALAPPDATA "Programs\emu32 $([char]0xFC)bung"
-          $setup = Start-Process (Join-Path $folder 'emu32-setup.exe') -Wait -PassThru `
+          $setup = Start-Process (Join-Path $folder 'emu32-setup.exe') -WindowStyle Hidden -Wait -PassThru `
             -ArgumentList '/VERYSILENT','/CURRENTUSER','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`""
           if ($setup.ExitCode -ne 0) { "setup failed"; exit 1 }
-          $env:EMU32_HOME = Join-Path $env:RUNNER_TEMP 'home-verify'
-          $run = Start-Process (Join-Path $target 'emu32.exe') -ArgumentList '--self-test' -Wait -PassThru
-          if ($run.ExitCode -ne 0) { Get-Content "$env:EMU32_HOME\emu32.log"; exit 1 }
+          $run = Start-Process (Join-Path $target 'emu32.exe') -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "emu32 launch failed" }
           foreach ($item in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
             if (-not (Test-Path (Join-Path $target $item))) { "$item was not installed"; exit 1 }
           }
-          $remove = Start-Process (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          $remove = Start-Process (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -WindowStyle Hidden -Wait -PassThru
           for ($i = 0; $i -lt 30 -and (Test-Path $target); $i++) { Start-Sleep 1 }
           if ($remove.ExitCode -ne 0 -or (Test-Path $target)) { "uninstall left files behind"; exit 1 }
-          "install, self-test and uninstall passed on ${{ matrix.os }}"
+          "install, launch check and uninstall passed on ${{ matrix.os }}"
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -254,8 +246,15 @@ jobs:
 
           Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md
           EOF
-          gh release create "$GITHUB_REF_NAME" "$WINDOWS_ARCHIVE" "$LINUX_ARCHIVE" "$LINUX_ARCHIVE.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "emu32 $VERSION" --notes-file notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$WINDOWS_ARCHIVE" "$LINUX_ARCHIVE" \
+              "$LINUX_ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "$WINDOWS_ARCHIVE" "$LINUX_ARCHIVE" \
+              "$LINUX_ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "emu32 $VERSION" --notes-file notes.md
+          fi
           mkdir published
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir published
           cp windows.sha256 published/

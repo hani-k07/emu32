@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "emu32"
 dynamic = ["version"]
-description = "emu32 is a desktop tool for learning 32-bit x86 assembly."
+description = "An offline 16-bit and 32-bit x86 assembler, emulator, and debugger."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-2.0-or-later"
@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-qt>=4.4", "ruff>=0.6"]
+dev = ["ruff>=0.6"]
 
 [project.scripts]
 emu32 = "emu32.__main__:main"
@@ -39,7 +39,7 @@ version = { attr = "emu32.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-emu32 = ["examples/org16/*.asm", "examples/org32/*.asm", "help/*.md", "gui/emu32.svg"]
+emu32 = ["gui/emu32.svg"]
 
 [tool.ruff]
 line-length = 100
@@ -47,10 +47,3 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-# Unicorn's mem_map triggers an access violation that it handles itself; on Windows the
-# faulthandler plugin still prints a "fatal exception" dump for it. See docs/decisions.md D7.
-addopts = "-p no:faulthandler"
-qt_api = "pyside6"

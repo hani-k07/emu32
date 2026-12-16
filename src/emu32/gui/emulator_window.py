@@ -40,7 +40,6 @@ from emu32.gui import settings, theme
 from emu32.gui.cpu_view import CpuStructureWindow
 from emu32.gui.dialogs import AboutDialog, read_source
 from emu32.gui.errors import report_exception
-from emu32.gui.help_window import show_help
 from emu32.gui.icons import icon
 from emu32.gui.models import DisassemblyModel, MemoryModel
 from emu32.gui.panels import (
@@ -223,17 +222,6 @@ class EmulatorWindow(QMainWindow):
             "calculator": self._action("&Calculator", lambda: show_tool(self, "calculator")),
             "converter": self._action("C&onverter", lambda: show_tool(self, "converter")),
             "ascii": self._action("&ASCII table", lambda: show_tool(self, "ascii")),
-            "quickstart": self._action("&Quick start", lambda: show_help(self, "quickstart"), "F1"),
-            "syntax": self._action("&Syntax reference", lambda: show_help(self, "syntax")),
-            "instructions": self._action(
-                "&Instruction reference", lambda: show_help(self, "instructions")
-            ),
-            "visual_studio": self._action(
-                "Coming from &Visual Studio", lambda: show_help(self, "visual_studio")
-            ),
-            "classroom": self._action(
-                "Writing classroom programs", lambda: show_help(self, "classroom")
-            ),
         }
         self.act["zoom_in"].setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         upper = QAction("&Uppercase mnemonics", self)
@@ -277,16 +265,7 @@ class EmulatorWindow(QMainWindow):
         for title in ("E&xternal", "Virtual &devices", "Virtual d&rive"):
             reserved = bar.addMenu(title)
             reserved.setEnabled(False)
-        bar.addMenu("&Help").addActions(
-            [
-                a["quickstart"],
-                a["syntax"],
-                a["instructions"],
-                a["visual_studio"],
-                a["classroom"],
-                a["about"],
-            ]
-        )
+        bar.addMenu("&Help").addAction(a["about"])
 
     def _build_controls(self) -> None:
         top = QToolBar("Controls")
@@ -476,8 +455,7 @@ class EmulatorWindow(QMainWindow):
         self.source_provider = None
         from emu32.cpu_mode import MODELS
 
-        key = settings.get_str("program_mode", "org32")
-        model = MODELS[key] if key in ("org16", "org32") else MODELS["org32"]
+        model = MODELS[settings.file_mode(path) or "irvine32"]
         return self.load_source(text, False, title=self.file_path.name, model=model)
 
     def reload(self) -> None:

@@ -82,3 +82,11 @@ docs/observations/**/*.jpeg
 docs/observations/**/*.gif
 docs/observations/**/*.bmp
 docs/observations/**/*.webp
+
+# Local lab documents and working files
+/*Lab_Report*.docx
+/*Lab_Report*.pdf
+/*_ai_*_lr*.docx
+/*_ai_*_lr*.pdf
+/ML_Lab_layout_check/
+/lab_tasks.py

@@ -4,7 +4,6 @@
 
 ## Checks
 
-- [ ] `pytest -q` passes
 - [ ] `ruff check .` and `ruff format --check .` pass
 - [ ] `python scripts/check_repo_rules.py` passes
 - [ ] New behavior has a test

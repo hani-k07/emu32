@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import os
+from hashlib import sha256
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths
+
+from emu32.cpu_mode import NEW_FILE_MODES
 
 RECENT_LIMIT = 10
 
@@ -60,6 +63,20 @@ def add_recent_file(path: str) -> list[str]:
     files = [path, *(f for f in recent_files() if f != path)][:RECENT_LIMIT]
     put("recent_files", files)
     return files
+
+
+def _file_mode_key(path: Path) -> str:
+    normal_path = os.path.normcase(str(path.resolve()))
+    return "file_mode/" + sha256(normal_path.encode("utf-8")).hexdigest()
+
+
+def file_mode(path: Path) -> str | None:
+    mode = get_str(_file_mode_key(path), "")
+    return mode if mode in dict(NEW_FILE_MODES) else None
+
+
+def set_file_mode(path: Path, mode: str) -> None:
+    put(_file_mode_key(path), mode)
 
 
 PORTABLE_MARKER = "portable.txt"

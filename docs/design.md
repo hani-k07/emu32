@@ -3,8 +3,7 @@
 Every color, size and font setting in the interface comes from the tokens in
 `src/emu32/gui/theme/`. Widgets name a token (`theme.color("accent")`); they never write a
 color. `scripts/check_repo_rules.py` fails if GUI code outside the theme folder contains a
-color literal, and `scripts/check_contrast.py` fails if a palette breaks the contrast rules.
-Both run in CI.
+color literal. The repository rules check runs in CI.
 
 ## Files
 
@@ -50,7 +49,7 @@ are decorative, and text on the accent color needs its own color to stay readabl
 
 ## Contrast rules
 
-Checked by `scripts/check_contrast.py` (WCAG 2.1 formula), for dark, light and contrast:
+Contrast ratios for the dark, light and high-contrast palettes follow WCAG 2.1.
 
 - 4.5:1 for normal text: `text.primary` on every background it is drawn on (including
   selection, changed and current line), `text.muted` on the three backgrounds,

@@ -9,7 +9,6 @@ import sys
 
 from PyInstaller.utils.hooks import (
     PY_DYLIB_PATTERNS,
-    collect_data_files,
     collect_dynamic_libs,
     collect_submodules,
 )
@@ -27,21 +26,12 @@ for package in ("keystone", "unicorn", "capstone"):
     )
     engine_modules += collect_submodules(package)
 
-# Historical source fixtures stay in the repository but are not shipped as examples.
-classroom_data = [
-    item for item in collect_data_files("emu32")
-    if not any(
-        f"/examples/{group}/" in item[0].replace("\\", "/")
-        for group in ("com", "exe", "flat")
-    )
-]
-
 analysis = Analysis(  # noqa: F821
     [os.path.join(root, "packaging", "launch.py")],
     pathex=[os.path.join(root, "src")],
     binaries=engine_libraries,
     hiddenimports=engine_modules,
-    datas=classroom_data,
+    datas=[(os.path.join(root, "src", "emu32", "gui", "emu32.svg"), "emu32/gui")],
     excludes=["tkinter", "unittest", "pytest", "pydoc"],
     optimize=1,
 )

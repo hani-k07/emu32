@@ -36,10 +36,10 @@ from PySide6.QtWidgets import (
 )
 
 from emu32 import PRODUCT_NAME, __version__
+from emu32.cpu_mode import NEW_FILE_MODES
 from emu32.gui import settings, theme
 from emu32.gui.logo import app_icon
 from emu32.gui.panels import fixed_font
-from emu32.gui.templates import TEMPLATES
 from emu32.gui.theme import CHOICES
 from emu32.gui.theme.tokens import TYPE_SCALE
 
@@ -50,7 +50,7 @@ MAX_SOURCE_BYTES = 2 * 1024 * 1024
 
 
 class WelcomeDialog(QDialog):
-    """Start screen. `choice` is "new", "examples", "tutorial" or a recent file path."""
+    """Start screen. `choice` is "new" or a recent file path."""
 
     def __init__(self, recent: list[str], show_at_start: bool, parent: QWidget | None = None):
         super().__init__(parent)
@@ -60,8 +60,6 @@ class WelcomeDialog(QDialog):
         for index, (key, label) in enumerate(
             (
                 ("new", "&New"),
-                ("examples", "Code &examples"),
-                ("tutorial", "&Quick start tutorial"),
                 ("recent", "&Recent files"),
             )
         ):
@@ -108,39 +106,22 @@ class NewFileDialog(QDialog):
         self.setWindowTitle("New file")
         self.group = QButtonGroup(self)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Start from:"))
-        for key, label, note in (
-            (
-                "org32",
-                "32-bit &classroom program",
-                "ORG 100h, 32-bit registers, RET, and inline data. The default.",
-            ),
-            (
-                "org16",
-                "16-bit &classroom program",
-                "ORG 100h, 16-bit registers, RET, and inline data.",
-            ),
-        ):
+        layout.addWidget(QLabel("Choose a program mode:"))
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        ok = buttons.button(QDialogButtonBox.Ok)
+        ok.setEnabled(False)
+        for key, label in NEW_FILE_MODES:
             radio = QRadioButton(label)
             radio.setObjectName(key)
-            radio.setToolTip(note)
             self.group.addButton(radio)
             layout.addWidget(radio)
-            hint = QLabel(note)
-            hint.setObjectName("muted")
-            hint.setContentsMargins(24, 0, 0, 4)
-            layout.addWidget(hint)
-        self.group.buttons()[0].setChecked(True)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.group.buttonToggled.connect(lambda _button, checked: ok.setEnabled(checked))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def template_key(self) -> str:
+    def mode_key(self) -> str:
         return self.group.checkedButton().objectName()
-
-    def source(self) -> str:
-        return TEMPLATES[(self.template_key(), False)]
 
 
 class FindReplaceDialog(QDialog):

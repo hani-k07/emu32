@@ -1,8 +1,13 @@
 # Changelog
 
 Versions follow [semantic versioning](https://semver.org). Historical entries below
-describe the behavior of their original releases; the current classroom mode is
-documented in the latest version entry.
+describe the behavior of their original releases.
+
+## v0.17.0 update
+
+- Ask for 16-bit DOS or 32-bit Irvine32 whenever a new file is created.
+- Start Irvine32 files blank and infer code and data placement with built-in Irvine32 calls.
+- Remove labs, example programs, tutorials and test files from the current source tree and packaging.
 
 ## 0.17.0 (2026-12-02)
 
