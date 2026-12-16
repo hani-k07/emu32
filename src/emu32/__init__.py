@@ -1,6 +1,6 @@
 """emu32: an offline 16-bit and 32-bit x86 assembler, emulator, and debugger."""
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 PRODUCT_NAME = "emu32"
 DESCRIPTION = "Offline x86 assembly emulator and debugger (16/32-bit)."
 AUTHORS = "Kareemullah and Umar"

@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Historical entries below
 describe the behavior of their original releases.
 
-## Unreleased
+## 0.18.0 (2026-12-17)
 
 - Align the project identity across the About dialog and distribution metadata.
 - Restrict built-in Irvine32 routines to flat 32-bit programs.
