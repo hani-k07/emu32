@@ -21,7 +21,7 @@ def attach(emu: Emulator, console: Console) -> dict[str, int]:
     emu.interrupt_handlers[0x21] = lambda e: handle_int21(e, console)
     emu.interrupt_handlers[0x10] = lambda e: handle_int10(e, console)
     emu.interrupt_handlers[0x16] = lambda e: handle_int16(e, console)
-    if not emu.mode.is_16bit or emu.mode.key == "org16":
+    if emu.mode.has_irvine32:
         emu.setup_hooks.append(lambda e: library_routines.install(e, console))
         return library_routines.routine_addresses(emu.mode)
     return {}

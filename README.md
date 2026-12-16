@@ -23,8 +23,9 @@ mode, and emu32 remembers that choice for saved files on the same machine.
 
 New Irvine32 files can omit `INCLUDE Irvine32.inc`, `.data`, `.code`, `.MODEL`, and
 `ORG`. Use `exit` or `ret` to finish execution. Existing 32-bit source with explicit
-MASM directives can still be opened in Irvine32 mode. Source beginning with
-`org 100h` uses the legacy 32-bit ORG layout when the tab is in 32-bit mode.
+MASM directives can still be opened in Irvine32 mode. In a 32-bit tab,
+`org 100h` selects the inline ORG layout. In either width, ORG programs use DOS
+and BIOS interrupts for I/O. Irvine32 routines require the flat 32-bit layout.
 
 ## Editor and debugger
 

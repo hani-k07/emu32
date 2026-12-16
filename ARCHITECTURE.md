@@ -8,7 +8,7 @@ New File selects `ORG16_MODEL` or `IRVINE32_MODEL` for the document. The toolbar
 
 ## CPU, registers and memory
 
-`src/emu32/cpu_mode.py` defines the memory layout and register width. ORG16 uses a 64 KiB real-mode image and reserves a helper stub area above program data. Irvine32 uses distinct code, data, stack and runtime stub regions. Legacy 32-bit sources beginning with `ORG` use the inline ORG32 layout. A loader-pushed return address makes entry `ret` end the program.
+`src/emu32/cpu_mode.py` defines the memory layout and register width. ORG16 uses a 64 KiB real-mode address space. Irvine32 uses distinct code, data, stack and runtime stub regions. Legacy 32-bit sources beginning with `ORG` use the inline ORG32 layout. A loader-pushed return address makes entry `ret` end the program.
 
 Unicorn executes guest instructions, registers and flags. In 32-bit mode, AX is the low half of EAX and AH/AL are its byte aliases. In 16-bit mode, the source validator accepts AX/BX/CX/DX/SI/DI/BP/SP and byte aliases, and rejects EAX-family names. The register display uses the selected model's names and widths.
 
@@ -16,7 +16,7 @@ Unicorn executes guest instructions, registers and flags. In 32-bit mode, AX is 
 
 ## Runtime and debugger
 
-`src/emu32/runtime/` implements DOS/BIOS services and runtime helper stubs in Python. ORG16 exposes the supported runtime procedures with AX/CX/DX conventions; ORG32 uses EAX/ECX/EDX. Guest file creation and other unsupported DOS functions are rejected. No guest service forwards a file, socket, or process request to the host.
+`src/emu32/runtime/` implements DOS/BIOS services and Irvine32 routines in Python. ORG16 and ORG32 use the interrupt services. Only flat 32-bit programs receive Irvine32 symbols during assembly and runtime stubs when loaded. Guest file creation and other unsupported DOS functions are rejected.
 
 `src/emu32/session.py` connects compilation, loading, breakpoints, stepping, watches, and undo history. `gui/worker.py` runs debugger commands on a Qt worker thread. UI notifications are throttled. Run to cursor uses a temporary breakpoint and removes it on every stop path. Input scripts replay after Reset/Reload. Step history includes registers, old memory bytes, screen state, consumed input, and cleared output. Optional Run tracing retains the latest 100 trace records.
 

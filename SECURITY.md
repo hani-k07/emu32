@@ -5,10 +5,9 @@ emu32 runs offline, with no telemetry, update client, analytics, or remote crash
 ## Guest boundary
 
 Both ORG models use bounded guest memory. ORG32 has a fixed 64 KiB inline image,
-a separate 1 MiB stack, and two 4 KiB service pages. ORG16 has a guest image below
-E000h, a read/execute helper page at E000h, and a read/write stack page at F000h.
-Code and inline variables share each image, which is writable and executable.
-Programs can change their own guest memory, but cannot write the ORG16 helper page.
+a separate 1 MiB stack, and a 4 KiB exit page. ORG16 has a guest image below
+E000h and a read/write stack page at F000h. Code and inline variables share each
+image, which is writable and executable. Irvine32 stubs are mapped in flat 32-bit programs.
 Guest addresses cannot name host Python memory or native pointers.
 
 Unicorn executes guest instructions. DOS/BIOS interrupts and Irvine-style helpers

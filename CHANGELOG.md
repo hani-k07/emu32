@@ -6,6 +6,7 @@ describe the behavior of their original releases.
 ## Unreleased
 
 - Align the project identity across the About dialog and distribution metadata.
+- Restrict built-in Irvine32 routines to flat 32-bit programs.
 
 ## v0.17.0 update
 

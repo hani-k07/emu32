@@ -184,7 +184,7 @@ class Emulator:
             image_end = (
                 mode.region("code").end
                 if mode.key == "org32"
-                else mode.region("library_stubs").start
+                else mode.region("memory").end
                 if mode.key == "org16"
                 else mode.stack_top
             )

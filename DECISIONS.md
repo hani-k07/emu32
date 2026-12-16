@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Irvine32 availability
+
+Resolve runtime symbols after the assembler selects the final program model. ORG16
+and ORG32 use DOS/BIOS services and reserve no Irvine32 stub page. The flat 32-bit
+layout supplies both the symbols and the runtime stubs for Irvine32 calls.
+
 ## Project identity and distribution metadata
 
 Keep emu32 as the product name and retain the existing installer identity. The

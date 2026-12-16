@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import bisect
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import capstone
@@ -1111,11 +1112,12 @@ def assemble(
     *,
     mode: CpuMode | None = MODE32,
     intel_syntax: bool = False,
-    externals: dict[str, int] | None = None,
+    externals: dict[str, int] | Callable[[CpuMode], dict[str, int]] | None = None,
 ) -> Program:
     """Assemble source text. Raises AssemblyError listing every problem found.
 
-    With `mode=None`, the program model is detected from the source."""
+    With `mode=None`, the program model is detected from the source.
+    A callable supplying externals receives the final program model."""
     if len(source) > 2 * 1024 * 1024:
         raise AssemblyError([AsmMessage(1, "assembly source exceeds the 2 MiB input limit")])
     lines, errors = clean(source)
@@ -1160,12 +1162,13 @@ def assemble(
         lines, structs = preprocess(lines, errors)
         if errors:
             raise AssemblyError(errors)
+    external_addresses = externals(mode) if callable(externals) else externals or {}
     layout = None
     # A COM program's data sits between its instructions, so data addresses depend on
     # instruction sizes and the other way round. Each pass uses the previous pass's
     # addresses; they settle after two or three passes.
     for _attempt in range(8):
-        assembler = _Assembler(mode, intel_syntax, externals or {}, structs, layout)
+        assembler = _Assembler(mode, intel_syntax, external_addresses, structs, layout)
         assembler.errors.extend(errors)
         assembler.first_pass(lines)
         program = assembler.second_pass()

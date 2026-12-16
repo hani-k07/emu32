@@ -1,7 +1,7 @@
 """Program models for the ORG image and existing source formats.
 
 Everything else asks the ProgramModel for these values instead of assuming one layout.
-ORG32 runs 32-bit instructions from 100h with inline code/data and callable I/O helpers.
+ORG32 runs 32-bit instructions from 100h with inline code/data and DOS/BIOS services.
 COM and EXE programs run on the CPU in 16-bit real mode with all segments at 0: the CPU then
 behaves like an 8086 for `call`, `ret`, `loop`, string instructions and stack frames, and
 the 32-bit registers stay usable, as on a 386 (D81).
@@ -81,6 +81,10 @@ class ProgramModel:
     def is_16bit(self) -> bool:
         return self.bits == 16
 
+    @property
+    def has_irvine32(self) -> bool:
+        return not self.is_16bit and not self.inline_image
+
     def region(self, name: str) -> Region:
         if name == "data" and self.key == "org32":
             name = "code"
@@ -140,7 +144,11 @@ ORG32_MODEL = replace(
     key="org32",
     regions=(
         Region("code", 0, 0x1_0000, READ | WRITE | EXEC),
-        *tuple(region for region in MODE32.regions if region.name not in ("code", "data")),
+        *tuple(
+            region
+            for region in MODE32.regions
+            if region.name not in ("code", "data", "library_stubs")
+        ),
     ),
 )
 CpuMode = ProgramModel  # the earlier name, still used across the code
@@ -214,7 +222,6 @@ ORG16_MODEL = replace(
     key="org16",
     regions=(
         Region("memory", 0, 0xE000, READ | WRITE | EXEC),
-        Region("library_stubs", 0xE000, 0x1000, READ | EXEC),
         Region("stack", 0xF000, 0x1000, READ | WRITE),
     ),
 )
