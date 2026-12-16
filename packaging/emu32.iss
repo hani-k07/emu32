@@ -1,6 +1,7 @@
 ; Inno Setup script for the emu32 Windows installer.
 ; Build after PyInstaller, from the repository root:
-;   ISCC /DAppVersion=1.2.3 packaging\emu32.iss
+;   $version = python -m emu32 --version
+;   ISCC "/DAppVersion=$($version.Split()[-1])" packaging\emu32.iss
 ; Output: build\installer\emu32-setup.exe
 ;
 ; Installs for the current user by default, so no administrator rights are needed. When run
@@ -9,9 +10,12 @@
 ; chosen); the optional .asm association is stored in the user's (or machine's) registry.
 
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #error AppVersion must be supplied by the build
 #endif
-#define SourceDir "..\build\dist\emu32"
+#ifndef SourceDir
+  #define SourceDir "..\build\dist\emu32"
+#endif
+#define AppDescription "Offline x86 assembly emulator and debugger (16/32-bit)."
 
 [Setup]
 ; The AppId identifies the program for upgrades and uninstall. Never change it.
@@ -22,7 +26,15 @@ AppVerName=emu32 {#AppVersion}
 AppPublisher=Kareemullah and Umar
 AppPublisherURL=https://github.com/hani-k07/emu32
 AppSupportURL=https://github.com/hani-k07/emu32/issues
-AppComments=A tool for learning 32-bit x86 assembly
+AppComments={#AppDescription}
+AppCopyright=Copyright (C) 2026 Kareemullah and Umar
+VersionInfoProductName=emu32
+VersionInfoDescription={#AppDescription}
+VersionInfoOriginalFileName=emu32-setup.exe
+VersionInfoVersion={#AppVersion}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
 DefaultDirName={autopf}\emu32
 DefaultGroupName=emu32
 DisableProgramGroupPage=yes

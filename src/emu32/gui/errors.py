@@ -1,6 +1,6 @@
 """Unexpected errors: a short message with Copy details, and the full text in a log file.
 
-Students never see a raw Python traceback (section 8.8).
+The UI does not show a raw Python traceback (section 8.8).
 """
 
 from __future__ import annotations

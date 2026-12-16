@@ -5,7 +5,7 @@ what it does differently and what it does not accept. When the assembler meets o
 unsupported constructs below, it stops with a message that names the construct and, where
 there is one, the supported form.
 
-## Compared with 16-bit educational emulators
+## 16-bit program behavior
 
 - **A 386 in real mode, not an 8086.** COM and EXE programs run on the CPU's 16-bit real
   mode (D81): 8086 instructions behave as on an 8086, and 386 instructions and 32-bit

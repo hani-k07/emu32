@@ -1,7 +1,7 @@
 """MASM features expanded into plain lines before the assembler's first pass.
 
 Handled here: TEXTEQU (and EQU <text>), macros with parameters, defaults and LOCAL labels
-(plus the course library's mWrite family, built in), STRUCT definitions (collected for the
+(plus the runtime library's mWrite family, built in), STRUCT definitions (collected for the
 assembler, which lays them out), the decision directives .IF/.ELSEIF/.ELSE/.ENDIF,
 .WHILE/.ENDW, .REPEAT/.UNTIL/.UNTILCXZ, .BREAK and .CONTINUE, and anonymous @@ labels.
 
@@ -21,7 +21,7 @@ from emu32.assembler.operands import NAME, Scope, evaluate
 
 MAX_DEPTH = 32  # nested macro calls; deeper is almost certainly endless recursion
 
-# The course library's text macros (Macros.inc), written from their documented behavior.
+# The runtime library's text macros (Macros.inc), written from their documented behavior.
 BUILT_IN_MACROS = """
 mwrite macro text
     local string

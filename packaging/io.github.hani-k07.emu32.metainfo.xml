@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.hani-k07.emu32</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>emu32</name>
+  <summary>Offline x86 assembly emulator and debugger (16/32-bit).</summary>
+  <description>
+    <p>Assemble and run x86 source, step through instructions, and inspect registers,
+      flags, stack, memory, and disassembly in a desktop debugger.</p>
+  </description>
+  <developer id="io.github.hani-k07">
+    <name>Kareemullah and Umar</name>
+  </developer>
+  <url type="homepage">https://github.com/hani-k07/emu32</url>
+  <url type="bugtracker">https://github.com/hani-k07/emu32/issues</url>
+  <launchable type="desktop-id">emu32.desktop</launchable>
+</component>

@@ -1,26 +1,30 @@
-# Changelog
+# emu32 changelog
 
 Versions follow [semantic versioning](https://semver.org). Historical entries below
 describe the behavior of their original releases.
+
+## Unreleased
+
+- Align the project identity across the About dialog and distribution metadata.
 
 ## v0.17.0 update
 
 - Ask for 16-bit DOS or 32-bit Irvine32 whenever a new file is created.
 - Start Irvine32 files blank and infer code and data placement with built-in Irvine32 calls.
-- Remove labs, example programs, tutorials and test files from the current source tree and packaging.
+- Remove bundled sample content and test files from the source tree and packaging.
 
 ## 0.17.0 (2026-12-02)
 
-- Add 16-bit and 32-bit classroom modes selected in the editor toolbar; new source
+- Add 16-bit and 32-bit execution modes selected in the editor toolbar; new source
   starts at `org 100h` without `.386`, `.MODEL`, section headers or PROC wrappers.
 - Verify the exact DB array plus LOOP example in both modes, including AL and RESULT
   equal to 0Ch. Reject EAX in 16-bit mode with a named diagnostic.
-- Add 16-bit classroom helper calls and protect their guest stub page from writes.
+- Add 16-bit runtime helper calls and protect their guest stub page from writes.
 - Expand Options with persistent editor behavior, syntax colors, fonts, backgrounds,
   tabs, line numbers and current-user Windows file associations.
 - Refresh editor/debugger screenshots and capture the new Options dialog.
 - Confirm the bottom-left "Created by UaK" credit in the running editor; rewrite the
-  README and help for the new classroom workflow.
+  README and help for the editor workflow.
 - Pass 614 local tests and the Windows/Linux CI and distribution checks.
 - Keep only the newest published GitHub release: v0.16.1 before this release, then
   v0.17.0 after publication. Remove eight remote tags below v0.13.0 after explicit
@@ -34,19 +38,19 @@ describe the behavior of their original releases.
 - Identify Kareemullah and Umar as the project copyright holders in LICENSE while
   retaining the existing GPL terms.
 
-- Make .386 / org 100h the primary classroom model, with real 32-bit LOOP, stack,
+- Make .386 / org 100h the primary ORG model, with real 32-bit LOOP, stack,
   CALL/RET, inline DB/DW/DD variables, and both DOS and Irvine-style services.
-- Add six ORG classroom examples and course, safety and repeated-session tests.
-- Rewrite student and architecture documentation around the primary ORG workflow.
+- Expand ORG, safety and repeated-session verification.
+- Update the project and architecture documentation for the ORG workflow.
 - Apply the latest requested footer text, Created by UaK, and refresh light screenshots.
 
 - Restore the emu32 product name in the editor, debugger and distributions.
 - Use the bright light theme by default and show it in the refreshed screenshots.
 - Add Run to Cursor, editable flags, multiline input scripts, trace recording and export.
 - Restore consumed input and Clrscr output during Step Back. Bound console undo storage.
-- Accept BITS 32 and USE32 classroom source. Start unlabelled flat programs before their
+- Accept BITS 32 and USE32 source directives. Start unlabelled flat programs before their
   first loop or procedure label so setup instructions execute.
-- Verify all six supplied EMU386 Classroom examples and refresh the README screenshots.
+- Verify source handling and refresh the README screenshots.
 
 - Bound assembly-time data allocations and macro expansion, enforce guest service memory
   ranges and write permissions, and cap debugger output.
@@ -57,7 +61,7 @@ describe the behavior of their original releases.
 - Show IP or EIP in the debugger status bar and navigate to known error columns.
 - Add an x86-64 Linux release archive and a frozen-build check in Linux CI.
 - Exclude Qt 6.12.0 on Python 3.11 to avoid an upstream interpreter shutdown crash.
-- Update classroom materials, support templates, and distribution credits for emu32.
+- Update support templates and distribution credits.
 - Bundle versioned native libraries and X11 dependencies in the Linux package.
 
 ## 0.16.1 (2026-11-24)
@@ -112,7 +116,7 @@ describe the behavior of their original releases.
 
 ## 0.12.0 (2026-11-24)
 
-COAL-lab programs: COM and EXE programs run as written, and COM is the default.
+COM and EXE programs run as written, and COM is the default.
 
 - New: COM programs (`org 100h` ... `ret`) and EXE programs (`.model small`, `mov ax,
   @data`, `int 21h/4Ch`). They run as on an 8086 (a 386 in real mode): `call` and `ret`
@@ -160,9 +164,9 @@ COAL-lab programs: COM and EXE programs run as written, and COM is the default.
 
 ## 0.10.0 (2026-11-12)
 
-Runs the MASM programs written for Visual Studio courses with the Irvine32 library.
+Supports MASM source using the Irvine32 library.
 
-- MASM course features: macros (with mWrite and the other course macros built in),
+- MASM features include macros with the mWrite family built in,
   `.IF`/`.ELSEIF`/`.ELSE`, `.WHILE`, `.REPEAT`/`.UNTIL`, `.BREAK`/`.CONTINUE`, `STRUCT`,
   `QWORD`, `LABEL`, `ALIGN`, `TEXTEQU` and `@@` labels.
 - `AND`, `OR`, `XOR`, `NOT`, `SHL`, `SHR` in constant expressions.
@@ -190,7 +194,7 @@ Runs the MASM programs written for Visual Studio courses with the Irvine32 libra
 
 ## 0.9.0 (2026-11-12)
 
-First public release, for testing with course material before 1.0.
+First public pre-1.0 release.
 
 - Assembler for MASM style and Intel/NASM style 32-bit programs, with every error listed
   by line number and plain messages for unsupported constructs.
@@ -201,7 +205,7 @@ First public release, for testing with course material before 1.0.
 - Editor: tabs, syntax coloring, breakpoints, bookmarks, find and replace, autosave and
   restore after a crash, recent files, templates.
 - Emulator window: registers, memory, disassembly, screen, source, stack, variables, flags,
-  trace and a CPU structure teaching view; projector mode.
+  trace and a CPU structure view; projector mode.
 - Converter, calculator, ASCII table, quick start tutorial, syntax and instruction
   references, and eight example programs.
 - Windows installer (per user, no administrator rights) and a portable folder.

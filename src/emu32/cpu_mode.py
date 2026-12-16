@@ -1,4 +1,4 @@
-"""Program models for the ORG classroom image and existing source formats.
+"""Program models for the ORG image and existing source formats.
 
 Everything else asks the ProgramModel for these values instead of assuming one layout.
 ORG32 runs 32-bit instructions from 100h with inline code/data and callable I/O helpers.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "emu32"
 dynamic = ["version"]
-description = "An offline 16-bit and 32-bit x86 assembler, emulator, and debugger."
+description = "Offline x86 assembly emulator and debugger (16/32-bit)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-2.0-or-later"

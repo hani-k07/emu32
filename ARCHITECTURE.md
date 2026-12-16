@@ -16,7 +16,7 @@ Unicorn executes guest instructions, registers and flags. In 32-bit mode, AX is 
 
 ## Runtime and debugger
 
-`src/emu32/runtime/` implements DOS/BIOS services and classroom helper stubs in Python. ORG16 exposes the common classroom procedures with AX/CX/DX conventions; ORG32 uses EAX/ECX/EDX. Guest file creation and other unsupported DOS functions are rejected. No guest service forwards a file, socket, or process request to the host.
+`src/emu32/runtime/` implements DOS/BIOS services and runtime helper stubs in Python. ORG16 exposes the supported runtime procedures with AX/CX/DX conventions; ORG32 uses EAX/ECX/EDX. Guest file creation and other unsupported DOS functions are rejected. No guest service forwards a file, socket, or process request to the host.
 
 `src/emu32/session.py` connects compilation, loading, breakpoints, stepping, watches, and undo history. `gui/worker.py` runs debugger commands on a Qt worker thread. UI notifications are throttled. Run to cursor uses a temporary breakpoint and removes it on every stop path. Input scripts replay after Reset/Reload. Step history includes registers, old memory bytes, screen state, consumed input, and cleared output. Optional Run tracing retains the latest 100 trace records.
 

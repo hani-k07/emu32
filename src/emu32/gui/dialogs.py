@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import platform
 import re
 import stat
 import sys
@@ -35,7 +34,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from emu32 import PRODUCT_NAME, __version__
+from emu32 import (
+    AUTHORS,
+    CREATOR_CREDIT,
+    DESCRIPTION,
+    LICENSE_NAME,
+    PRODUCT_NAME,
+    REPOSITORY,
+    __version__,
+)
 from emu32.cpu_mode import NEW_FILE_MODES
 from emu32.gui import settings, theme
 from emu32.gui.logo import app_icon
@@ -43,9 +50,6 @@ from emu32.gui.panels import fixed_font
 from emu32.gui.theme import CHOICES
 from emu32.gui.theme.tokens import TYPE_SCALE
 
-REPOSITORY = "https://github.com/hani-k07/emu32"
-AUTHOR = "Kareemullah and Umar"
-LICENSE_TEXT = "Free software under the GNU General Public License, version 2 or later."
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 
 
@@ -74,7 +78,7 @@ class WelcomeDialog(QDialog):
         self.recent_list.itemActivated.connect(lambda item: self._finish(item.text()))
         self.show_at_start = QCheckBox("Show this window at start")
         self.show_at_start.setChecked(show_at_start)
-        about = QLabel(f"{PRODUCT_NAME} {__version__}. {LICENSE_TEXT}<br>{REPOSITORY}")
+        about = QLabel(f"{PRODUCT_NAME} {__version__}. {LICENSE_NAME}<br>{REPOSITORY}")
         about.setTextInteractionFlags(Qt.TextSelectableByMouse)
         about.setWordWrap(True)
         close = QDialogButtonBox(QDialogButtonBox.Close)
@@ -497,26 +501,8 @@ class OptionsDialog(QDialog):
         QMessageBox.information(self, "File association", ".asm and .inc files now open in emu32")
 
 
-def component_versions() -> list[tuple[str, str, str]]:
-    """(name, version, license) for each engine and library inside emu32."""
-
-    def version(module: str) -> str:
-        try:
-            return str(__import__(module).__version__)
-        except Exception:  # noqa: BLE001 - a missing version must never stop the dialog
-            return ""
-
-    return [
-        ("Unicorn (emulator)", version("unicorn"), "GPL-2.0"),
-        ("Keystone (assembler)", version("keystone"), "GPL-2.0"),
-        ("Capstone (disassembler)", version("capstone"), "BSD-3-Clause"),
-        ("Qt for Python", version("PySide6"), "LGPL-3.0 / GPL"),
-        ("Python", platform.python_version(), "PSF-2.0"),
-    ]
-
-
 class AboutDialog(QDialog):
-    """Name and version, the license, the parts emu32 is built from, and where to find it."""
+    """Product identity, build version, and project links."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -529,54 +515,27 @@ class AboutDialog(QDialog):
         font.setPointSize(TYPE_SCALE[-1] + 8)
         font.setBold(True)
         name.setFont(font)
-        version = QLabel(f"version {__version__}")
+        version = QLabel(__version__)
         version.setFont(fixed_font())
-        subtitle = QLabel("32-bit x86 assembly learning tool")
-        for label in (logo, name, version, subtitle):
-            label.setAlignment(Qt.AlignCenter)
-
-        license_box = QGroupBox("License")
-        license_text = QLabel(
-            f"{LICENSE_TEXT}<br>Use, copy, change and share it freely. "
-            "No registration or internet connection is needed."
-        )
-        license_text.setWordWrap(True)
-        license_text.setAlignment(Qt.AlignCenter)
-        QVBoxLayout(license_box).addWidget(license_text)
-
-        built_box = QGroupBox("Built with")
-        grid = QGridLayout(built_box)
-        grid.setHorizontalSpacing(16)
-        for row, (part, ver, lic) in enumerate(component_versions()):
-            cells = [QLabel(part), QLabel(ver), QLabel(lic)]
-            cells[1].setFont(fixed_font())
-            cells[2].setObjectName("muted")
-            for column, cell in enumerate(cells):
-                grid.addWidget(cell, row, column)
-        notices = QLabel("Full license texts: THIRD_PARTY_NOTICES.md, in the program folder.")
-        notices.setObjectName("muted")
-        notices.setWordWrap(True)
-        grid.addWidget(notices, len(component_versions()), 0, 1, 3)
-
-        copyright_ = QLabel(f"Created by {AUTHOR}<br>{PRODUCT_NAME} is an independent project.")
-        copyright_.setAlignment(Qt.AlignCenter)
-        copyright_.setWordWrap(True)
+        description = QLabel(DESCRIPTION)
+        description.setWordWrap(True)
+        authors = QLabel(AUTHORS)
+        license_name = QLabel(LICENSE_NAME)
         link = QLabel(REPOSITORY)
         link.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        link.setAlignment(Qt.AlignCenter)
+        credit = QLabel(CREATOR_CREDIT)
+        labels = (logo, name, version, description, authors, license_name, link, credit)
+        for label in labels:
+            label.setAlignment(Qt.AlignCenter)
+
         buttons = QDialogButtonBox(QDialogButtonBox.Ok)
         buttons.accepted.connect(self.accept)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 16, 24, 16)
         layout.setSpacing(8)
-        for widget in (logo, name, version, subtitle):
-            layout.addWidget(widget)
-        layout.addSpacing(8)
-        layout.addWidget(license_box)
-        layout.addWidget(built_box)
-        layout.addWidget(copyright_)
-        layout.addWidget(link)
+        for label in labels:
+            layout.addWidget(label)
         layout.addWidget(buttons)
         # A minimum, not a fixed width: a wider system font must not cut the text off.
         self.setMinimumWidth(480)
@@ -597,7 +556,7 @@ def check_local_path(path: Path) -> int:
 
 def read_source(path: str | Path) -> tuple[str, bool]:
     """Read a source file as UTF-8. Returns (text, fell_back): files that are not valid
-    UTF-8 are read as Windows-1252 so old course files still open."""
+    UTF-8 are read as Windows-1252 so older source files still open."""
     path = Path(path).absolute()
     if ".." in path.parts or path.drive.startswith("\\\\") or ":" in path.name:
         raise OSError("select a local file without parent-directory components")

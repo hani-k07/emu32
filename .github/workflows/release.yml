@@ -143,6 +143,7 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --distpath build/dist --workpath build/work packaging/emu32.spec
           cp LICENSE THIRD_PARTY_NOTICES.md packaging/emu32.desktop docs/images/logo.png build/dist/emu32/
+          cp packaging/io.github.hani-k07.emu32.metainfo.xml build/dist/emu32/
           mv build/dist/emu32/logo.png build/dist/emu32/emu32.png
           version=$(python -c "from emu32 import __version__; print(__version__)")
           archive="emu32-$version-linux-x86_64.tar.gz"

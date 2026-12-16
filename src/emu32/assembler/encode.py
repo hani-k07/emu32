@@ -269,7 +269,7 @@ class _Assembler:
             return
 
         if _MAKE_LINE_RE.match(text) or (first == "name" and second[:1] in "'\""):
-            return  # file-format lines of DOS lab files; the model is already chosen
+            return  # file-format lines of DOS source; the model is already chosen
         if "@data" in names_in(text):
             if not self.mode.is_16bit:
                 raise AsmError(_DATA_SEGMENT_HINT)
@@ -730,7 +730,7 @@ class _Assembler:
         if mnemonic == "retn":
             mnemonic, text = "ret", f"ret {operands}".strip()
         if not operands and mnemonic in self.scope.externals:
-            # A routine name used as a statement, as in the course library's `exit`.
+            # A routine name used as a statement, as in the runtime library's `exit`.
             return f"call {hex(self.scope.externals[mnemonic])}"
         # Keystone reads a bare `movsd` as the SSE2 instruction of the same name; the
         # explicit operands select the string instruction.
@@ -1102,7 +1102,7 @@ def detect_model(lines: list[SourceLine], intel_syntax: bool = False) -> CpuMode
             flat_hint = True
         elif words[0] in (".data", ".code", ".data?", ".const"):
             sections = True
-    # .data/.code without .model is how the Visual Studio course writes 32-bit programs.
+    # Treat .data/.code without .model as flat 32-bit source.
     return FLAT_MODEL if flat_hint or sections else COM_MODEL
 
 

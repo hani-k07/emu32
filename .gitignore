@@ -83,7 +83,7 @@ docs/observations/**/*.gif
 docs/observations/**/*.bmp
 docs/observations/**/*.webp
 
-# Local lab documents and working files
+# Local workspace exclusions
 /*Lab_Report*.docx
 /*Lab_Report*.pdf
 /*_ai_*_lr*.docx

@@ -1,7 +1,7 @@
 """Controller between the GUI and the engine.
 
 Compiles and loads programs, steps and runs them, keeps breakpoints by source line, the
-step-back history, watch expressions and a per-step trace record for the teaching views.
+step-back history, watch expressions and a per-step trace record for the debugger views.
 No Qt imports, so everything here is testable without a window.
 """
 

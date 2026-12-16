@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from emu32.runtime.screen import TextScreen
 
-# DOS-era code page, so programs that print box-drawing bytes show what students expect.
+# DOS-era code page, for DOS-compatible box-drawing characters.
 ENCODING = "cp437"
 MAX_OUTPUT_CHARS = 256 * 1024
 OUTPUT_TRUNCATED = "\n[output limit reached]\n"

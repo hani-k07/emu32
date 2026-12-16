@@ -14,7 +14,7 @@ def attach(emu: Emulator, console: Console) -> dict[str, int]:
     """
     if emu.mode.key in ("org16", "org32"):
         emu.interrupt_handlers[0x20] = lambda e: e.fail(
-            "use RET to end the classroom program", e.register(e.mode.instruction_pointer) - 2
+            "use RET to end the program", e.register(e.mode.instruction_pointer) - 2
         )
     else:
         emu.interrupt_handlers[0x20] = lambda e: e.exit_program(0)

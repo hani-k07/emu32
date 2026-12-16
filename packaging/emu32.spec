@@ -6,6 +6,7 @@
 # The result, build/dist/emu32, is both the portable folder and the installer's source.
 import os
 import sys
+from runpy import run_path
 
 from PyInstaller.utils.hooks import (
     PY_DYLIB_PATTERNS,
@@ -16,6 +17,39 @@ from PyInstaller.utils.hooks import (
 root = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 - set by PyInstaller
 is_windows = sys.platform == "win32"
 is_linux = sys.platform.startswith("linux")
+metadata = run_path(os.path.join(root, "src", "emu32", "__init__.py"))
+version_info = None
+if is_windows:
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo,
+        StringFileInfo,
+        StringStruct,
+        StringTable,
+        VarFileInfo,
+        VarStruct,
+        VSVersionInfo,
+    )
+
+    version = metadata["__version__"]
+    version_parts = (*map(int, version.split(".")), 0)
+    strings = {
+        "CompanyName": metadata["AUTHORS"],
+        "FileDescription": metadata["DESCRIPTION"],
+        "FileVersion": version,
+        "LegalCopyright": metadata["COPYRIGHT"],
+        "OriginalFilename": "emu32.exe",
+        "ProductName": metadata["PRODUCT_NAME"],
+        "ProductVersion": version,
+    }
+    version_info = VSVersionInfo(
+        ffi=FixedFileInfo(filevers=version_parts, prodvers=version_parts),
+        kids=[
+            StringFileInfo(
+                [StringTable("040904B0", [StringStruct(key, value) for key, value in strings.items()])]
+            ),
+            VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+        ],
+    )
 
 # The engines load their DLL from their own package folder, so keep that layout.
 # Unicorn also imports its architecture modules by name at run time.
@@ -41,7 +75,8 @@ exe = EXE(  # noqa: F821
     analysis.scripts,
     [],
     exclude_binaries=True,
-    name="emu32",
+    name=metadata["PRODUCT_NAME"],
+    version=version_info,
     icon=os.path.join(root, "build", "emu32.ico") if is_windows else None,
     debug=False,
     strip=is_linux,

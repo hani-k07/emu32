@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=emu32
-Comment=Learn 32-bit x86 assembly by stepping through programs
+Comment=Offline x86 assembly emulator and debugger (16/32-bit).
 Exec=emu32 %f
 Icon=emu32
 Terminal=false
-Categories=Development;Education;
+Categories=Development;Debugger;

@@ -1,6 +1,6 @@
 # emu32 roadmap
 
 - Review process isolation for Unicorn, Keystone, and Capstone before claiming hostile native-code containment. Guest memory protection and instruction budgets do not isolate a native engine crash.
-- Verify frozen packages on additional Linux desktops and classroom Windows images beyond the CI matrix.
+- Verify frozen packages on additional Linux desktops and Windows configurations beyond the CI matrix.
 - Decide the exact trademark or branding policy with legal review. GPL-2.0-or-later remains the software license; no additional redistribution restriction has been applied.
 - Consider a separate design review before changing the established editor/debugger navigation or window structure.

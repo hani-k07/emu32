@@ -4,7 +4,7 @@ emu32 runs offline, with no telemetry, update client, analytics, or remote crash
 
 ## Guest boundary
 
-Both classroom models use bounded guest memory. ORG32 has a fixed 64 KiB inline image,
+Both ORG models use bounded guest memory. ORG32 has a fixed 64 KiB inline image,
 a separate 1 MiB stack, and two 4 KiB service pages. ORG16 has a guest image below
 E000h, a read/execute helper page at E000h, and a read/write stack page at F000h.
 Code and inline variables share each image, which is writable and executable.

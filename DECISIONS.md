@@ -1,8 +1,15 @@
 # Engineering decisions
 
+## Project identity and distribution metadata
+
+Keep emu32 as the product name and retain the existing installer identity. The
+About dialog and Windows executable metadata use the source version that also
+feeds the Python package. The About dialog identifies the authors, license, and
+repository and displays the Created by UaK credit.
+
 ## 2026-12-02 — Release v0.17.0 from main
 
-Use a minor version because the new 16-bit classroom mode, directive-free source
+Use a minor version because the new 16-bit mode, directive-free source
 workflow, and expanded Options are user-visible features. Main fast-forwards from
 feat/b8-polish, and the v0.17.0 tag triggers the existing verified Windows/Linux
 release pipeline. The former v0.16.1 release predates these features. After v0.17.0
@@ -13,11 +20,11 @@ historical version marker; it is newer than the v0.13.0 cutoff.
 ## 2026-12-02 — Select CPU width in the editor, without source directives
 
 The owner superseded the earlier compatibility choice and asked for an `org 100h`
-classroom source in both modes. The editor toolbar now exposes 16-bit and 32-bit only;
+source format in both modes. The editor toolbar now exposes 16-bit and 32-bit only;
 New offers a template for each. Selected mode is persisted locally and passed to the
 assembler and debugger. ORG16 uses 16-bit register, CALL/RET and LOOP semantics, while
 ORG32 uses 32-bit defaults. Both allow inline DB/DW/DD without sections. Reject EAX-family
-names in ORG16 and mode/section directives in both classroom models. The direct debugger
+names in ORG16 and mode/section directives in both ORG models. The direct debugger
 file loader uses the saved mode. Older parser models remain in the core for historical
 regression fixtures, but are no longer exposed in the editor or its Examples menu. Full
 removal of those internal paths remains a separate cleanup task.
@@ -60,7 +67,7 @@ decision; the GPL grant to copy and modify the software remains in force.
 
 Keep the six programs supplied in the finalization brief as standalone regression
 fixtures. Verify their exact register/memory results and instruction-limit outcome
-without normalizing them into a different source structure. Existing course tests
+without normalizing them into a different source structure. The remaining tests
 continue to cover instruction families, malformed input and repeated sessions.
 
 Add the project copyright for Kareemullah and Umar before the existing GPL text in
@@ -68,7 +75,7 @@ LICENSE. Retain the license document's own copyright and terms verbatim. Replaci
 that legal notice with project names would misidentify the author of the license.
 The proposed extra branding terms still require approval and are not applied here.
 
-## 2026-11-30 — Primary .386 / org 100h classroom model
+## 2026-11-30 — Primary .386 / org 100h model
 
 The latest specification requires the familiar ORG source structure with 32-bit
 registers, loop counters and stack frames. Add ORG32_MODEL using Unicorn's 32-bit
@@ -89,10 +96,9 @@ openable as compatibility modes, while .386 / org 100h is the default.
 The latest brief requests the footer text Created by UaK. Use that text in the light
 editor and regenerate screenshots from the actual application.
 
-## 2026-11-30 — Classroom compatibility and restored emu32 branding
+## 2026-11-30 — Source compatibility and restored emu32 branding
 
-Use the supplied EMU386 Classroom source to compare working features and example
-behavior. Implement the missing workflows in the existing Qt and Unicorn design.
+Use the available regression inputs to compare source and debugger behavior. Implement the missing workflows in the existing Qt and Unicorn design.
 The six supplied examples now execute without source changes. Flat programs without
 an END target or main/_start entry begin at the first instruction, preserving the
 setup before loop and procedure labels. Existing explicit entry points retain priority.
@@ -130,7 +136,7 @@ Accept explicitly selected local regular files, including files outside the chec
 Reject link and reparse-point paths and cap source reads. Restrict recovery to numbered
 backups in the recovery directory and require the first save to pass through the file
 picker. Preserve incomplete recovery sets beside the active recovery directory. A
-workspace allowlist would block legitimate source files from courses and drives.
+workspace allowlist would block legitimate source files on other drives.
 
 ## 2026-11-30 — Produce release builds without debug launchers
 
@@ -183,7 +189,7 @@ the X11 support libraries before freezing so the X11 plugin's dependencies are p
 Ubuntu CI completed its tests before aborting during interpreter shutdown on both the
 baseline and hardening commits. Exclude the affected Qt release on older Python versions
 so the supported Python 3.11 job can use a working build. Removing Python 3.11 from CI
-would leave classroom installations on that interpreter without coverage.
+would leave existing installations on that interpreter without coverage.
 [Qt issue PYSIDE-3509](https://qt-project.atlassian.net/browse/PYSIDE-3509)
 
 ## 2026-11-30 — Keep credits and historical records accurate

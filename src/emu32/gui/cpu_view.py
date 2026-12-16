@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from emu32.gui import theme
 
 NOTE = (
-    "Simplified teaching model. A real x86 CPU has more registers and works differently "
+    "Simplified CPU model. A real x86 CPU has more registers and works differently "
     "inside. x86 also has more general registers (EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP) "
     "than the five shown here."
 )

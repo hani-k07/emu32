@@ -2,3 +2,9 @@
 
 __version__ = "0.17.0"
 PRODUCT_NAME = "emu32"
+DESCRIPTION = "Offline x86 assembly emulator and debugger (16/32-bit)."
+AUTHORS = "Kareemullah and Umar"
+CREATOR_CREDIT = "Created by UaK"
+LICENSE_NAME = "GNU General Public License v2.0 or later"
+REPOSITORY = "https://github.com/hani-k07/emu32"
+COPYRIGHT = f"Copyright (C) 2026 {AUTHORS}"

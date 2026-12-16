@@ -83,7 +83,7 @@ update. `flags.py` holds the flag bit table. `history.py` comes with step back i
 
 Code and stub regions are read and execute only. Data and stack are read and write only.
 A write into code or a jump into data stops the program with a message that names the area,
-which is easier for a student to understand than silent self-modifying code.
+which makes the source error explicit.
 
 ## D10. CpuMode as a frozen dataclass (2026-11-11)
 
@@ -156,7 +156,7 @@ common `exit` line works.
 Section 7.3 says 40h prints EAX. AH selects the function, and AH is bits 8 to 15 of EAX, so
 `mov ah, 40h` always overwrites part of the number: -15 printed as -48911. The service reads
 EDX instead, which matches 02h (DL) and 09h (EDX). This changes the spec; revert if EAX is
-required for compatibility with course material.
+required for source compatibility.
 
 ## D20. Console behavior (2026-11-11)
 
@@ -262,7 +262,7 @@ their presence at start means emu32 did not close normally, and it offers to res
 ## D33. Source file encoding (2026-11-11)
 
 Files are written as UTF-8. Reading tries UTF-8 (with or without a byte order mark) first
-and falls back to Windows-1252, which older course files often use; the status bar says so,
+and falls back to Windows-1252, which older source files may use; the status bar says so,
 and the next save writes UTF-8.
 
 ## D34. Parts that come in later milestones (2026-11-11)
@@ -334,7 +334,7 @@ Sections 8.6 and 13 put the tutorial and references in `docs/`. The app must sho
 a `pip install` or from the executable, and files outside the package are not installed, so
 they live in `src/emu32/help/` (`quickstart.md`, `syntax.md`, `instructions.md`) as package
 data. The README links to them. `docs/` keeps the project documents: decisions, differences,
-architecture and classroom notes. A test assembles and runs the constructs the syntax page
+architecture notes. A test assembles and runs the constructs the syntax page
 shows; it caught one wrong example (a WORD array read into EAX) before release.
 
 ## D42. Examples (2026-11-11)
@@ -388,7 +388,7 @@ offscreen), builds the installer, installs it silently for the current user, sel
 installed copy, checks the Start Menu entry, uninstalls, and checks nothing is left. It then
 self-tests the portable folder from a fresh copy and checks it kept its data next to the
 program. Only for a tag does it publish the zip with its SHA-256 in the release notes. The
-runner is not a classroom PC; `docs/classroom.md` lists the manual check for one.
+runner only represents its own Windows configuration.
 
 ## D48. Version and pip install (2026-11-12)
 
@@ -416,7 +416,7 @@ The Windows zip contains `vcruntime140*.dll` and `msvcp140*.dll`. Python and Qt 
 are built with Microsoft's compiler and need them; clean Windows installs do not reliably
 have them, and installing Microsoft's redistributable would need administrator rights. They
 are redistributable but not open source. Options considered: bundle them (chosen), require
-them on the PC (breaks on clean lab PCs), rebuild everything with an open MinGW toolchain
+them on the PC (breaks on clean Windows installations), rebuild everything with an open MinGW toolchain
 (large and fragile), or ship no Windows binary (fails section 11). GPL-2.0's system-library
 exception does not clearly cover a runtime that accompanies the executable; nearly every
 GPL program shipping Python or Qt on Windows bundles it the same way. Decided with the
@@ -448,7 +448,7 @@ did this.
 ## D55. Release download test on several machines (2026-11-12)
 
 After the build job, a second job runs on Windows Server 2022, Windows Server 2025 and
-Windows 11 on ARM (x64 emulation). It takes the zip as a student would (for a tag, from the
+Windows 11 on ARM (x64 emulation). It uses the distributed ZIP (for a tag, from the
 public release link, checking the SHA-256 against the release notes), marks it as
 downloaded from the internet, unpacks it into a folder with spaces and accented letters,
 checks the contents, runs the portable copy, and installs into a folder with a non-ASCII
@@ -477,7 +477,7 @@ after the user fixes the cause (for example edits ECX), the program continues.
 
 ## D58. More library procedures (2026-11-12)
 
-Testing programs for the course's labs 9 to 12 showed students need more of the console
+Regression runs identified gaps in the console
 library than section 7.4 lists. Added, written from their documented register use:
 WriteBin, WriteBinB, WriteHexB, ReadDec, ReadHex, ReadKey, DumpMem, Clrscr, WaitMsg,
 Delay, Randomize, Random32, RandomRange, IsDigit, GetMseconds, ParseDecimal32,
@@ -489,13 +489,13 @@ calls Randomize. Not provided: WriteStackFrame, MsgBox, file procedures.
 
 ## D59. Advanced procedures (2026-11-12)
 
-Lab 12 (advanced procedures) is built on MASM's procedure syntax, which emu32 rejected
+MASM's procedure syntax was rejected
 before. Now supported, by expanding it into ordinary instructions in the assembler:
 
 - `PROC USES regs, param:TYPE, ...`: entry code `push ebp`, `mov ebp, esp`, `sub esp, n`
   for LOCAL variables, then `push` for each USES register; at each `ret`, the reverse
   pops, `leave`, and `ret n` that removes the arguments (stdcall, MASM's default with
-  `.model flat, stdcall` and the course library). Parameters live at `[ebp+8]` and up,
+  `.model flat, stdcall` and the runtime library). Parameters live at `[ebp+8]` and up,
   LOCAL variables below EBP, each sized by its declared type.
 - `INVOKE name, args`: pushes from last to first, then calls. `ADDR` gives `push OFFSET`
   for globals and `lea eax` plus `push eax` for LOCAL variables. 8- and 16-bit register
@@ -514,17 +514,15 @@ test steps through such code and back.
 Keystone reads a bare `movsd` as the SSE2 instruction of the same name and rejects it. The
 assembler adds the string form's operands (`dword ptr es:[edi], dword ptr [esi]`).
 
-## D61. Course topic programs (2026-11-12)
+## D61. Instruction and runtime regression coverage (2026-11-12)
 
-`tests/course_topics/` holds four programs written for emu32 that cover the course's lab
-topics 9 to 12: shifts, rotates, MUL and DIV; library procedures, extended addition and
-decimal arithmetic; string instructions and two-dimensional arrays; advanced procedures.
-Each runs in a test against its full expected output. The course's own lab programs, when
-the instructor provides them, go to `tests/lab_programs/` (section 8.8).
+The original regression run checked affected instruction families, service calls,
+and procedure behavior against expected output.
+
 
 ## D62. Keystone keeps hex as its number base after NASM mode (2026-11-12)
 
-The lab 12 test failed in about one full-suite run in four: `add eax, third` read past the
+The direct-symbol operand regression failed intermittently: `add eax, third` read past the
 top of the stack. The assembled bytes differed between runs. Reproduced: after any program is
 assembled in Intel/NASM mode, Keystone parses plain numbers as hex for the rest of the
 process, even in new instances with Intel syntax set explicitly, so the generated
@@ -560,7 +558,7 @@ for one stylesheet, and 6 ms is below one screen refresh (16 ms), so this regres
 
 ## D65. Run limit and a fast run (2026-11-12)
 
-The spec's default limit of 1,000,000 instructions stopped a student's ordinary program: a
+The spec's default limit of 1,000,000 instructions stopped an ordinary program: a
 countdown with a 5,000,000-iteration delay loop runs about 50 million instructions. The
 default is now 100,000,000 (deviation from spec 7.1; Stop still works at any time).
 
@@ -571,7 +569,7 @@ with no Python code in between. Breakpoints and `hlt` use hooks on their own add
 only, so they still stop at the right place. When a run ends inside an uncounted chunk
 (exit, fault, breakpoint, Stop), the count is a lower bound and the status bar says "at
 least N instructions". Single steps and step-back are unchanged and always exact. The
-student's program now finishes in about 2 seconds.
+program now finishes in about 2 seconds.
 
 ## D66. Emulator window refresh (2026-11-12)
 
@@ -624,14 +622,13 @@ The owner asked for a fuller About window. It now shows the name, version and a 
 description, a License box (GPL-2.0-or-later, no registration, no internet), a Built with
 box listing Unicorn, Keystone, Capstone, Qt for Python and Python with the versions read at
 run time and their licenses (from THIRD_PARTY_NOTICES.md), a copyright line for the author,
-the statement that emu32 is not affiliated with EMU8086, and the repository link. There is
-no registration box: emu32 is free software and has nothing to register. The copyright line
-"Copyright (C) 2026 hani-k07" is new; the repository had no copyright line before.
+and the repository link. There is
+no registration box: emu32 is free software and has nothing to register. See LICENSE for the project copyright.
 
-## D71. MASM course features: macros, decision directives, STRUCT, QWORD (2026-11-12)
+## D71. MASM features: macros, decision directives, STRUCT, QWORD (2026-11-12)
 
-Courses that teach 32-bit assembly use MASM in Visual Studio with the Irvine32 library.
-Ten course-style programs (tests/vs_programs) showed which common constructs emu32 rejected:
+The assembler supports MASM source using Irvine32.
+Ten regression programs (tests/vs_programs) showed which common constructs emu32 rejected:
 `mWrite`, `.IF`/`.WHILE`/`.REPEAT`, `MACRO`, `STRUCT`, `QWORD`, `LABEL`, `ALIGN`, `TEXTEQU`
 and `@@` labels. They are now supported, which reverses the "not supported" entries for
 them in spec section 7 and docs/differences.md.
@@ -643,7 +640,7 @@ and `||`, `!`, flag tests, constant conditions such as `.WHILE 1`, `.BREAK`/`.CO
 with `.IF`), and `@@`/`@F`/`@B`. Compares are signed when an operand is a variable declared
 SBYTE/SWORD/SDWORD or uses a signed PTR, as in MASM; registers compare unsigned. Every
 generated line keeps the number of the line it came from, so errors and stepping point at
-the source line. The course macros (`mWrite`, `mWriteLn`, `mWriteString`, `mWriteSpace`,
+the source line. The built-in macros (`mWrite`, `mWriteLn`, `mWriteString`, `mWriteSpace`,
 `mReadString`, `mGotoxy`, `mDumpMem`) are written into the same stage as ordinary macros,
 from their documented behavior.
 
@@ -665,7 +662,7 @@ Precedence follows Python's (shifts below + and -), so `1 SHL 4 + 1` is 32 where
 on a register now only selects a signed compare, as in MASM, instead of reaching the
 assembler as an operand size.
 
-## D73. Help for students coming from Visual Studio, and three new examples (2026-11-12)
+## D73. Visual Studio source compatibility and resources (2026-11-12)
 
 A help page, Help > Coming from Visual Studio, lists what carries over from a Visual Studio
 MASM project, maps Visual Studio's debugger windows to emu32's panels, and names the
@@ -677,7 +674,7 @@ of STRUCT records) and add_64bit (QWORD addition with ADD and ADC).
 
 ## D74. Floating point: REAL data, the x87 FPU and the float library routines (2026-11-12)
 
-Course chapters on floating point use REAL4/REAL8 data, x87 instructions and the library's
+Floating-point support includes REAL4/REAL8 data, x87 instructions and the library's
 WriteFloat and ReadFloat. Unicorn emulates the x87 and Keystone encodes it, so the work was
 in emu32's own layers:
 
@@ -706,7 +703,7 @@ in emu32's own layers:
 
 ## D75. Conditional assembly and repeat blocks (2026-11-12)
 
-The macro chapter of MASM courses uses IF/IFB/IFIDN, REPT, FOR, FORC, WHILE and EXITM.
+MASM supports IF/IFB/IFIDN, REPT, FOR, FORC, WHILE and EXITM.
 They are evaluated in the preprocessing stage (D71). To do that it now follows numeric
 constants as it reads (`name = expr`, `name EQU expr`), so `WHILE n LE 5` with
 `n = n + 1` in its body works; the lines are still passed on, so the assembler sees the same
@@ -732,7 +729,7 @@ repository alike.
 ## D77. Light is the default theme (2026-11-12)
 
 The first start used dark, or whatever the system reported. The owner asked for a brighter
-look, and a bright theme reads better on lab projectors, so light is now the default
+look, and a bright theme reads better under projection, so light is now the default
 whatever the system setting is. Dark stays a choice in Options and is remembered. The
 light palette's panels, selection and changed-value colors were made slightly brighter;
 `scripts/check_contrast.py` still passes. `theme.system_theme()` is removed; callers use
@@ -749,7 +746,7 @@ register and the others are AX, AH and AL.
 
 emu32 had no icon: windows, the .exe and the installer showed the default one. The logo is
 an original mark, a memory operand's square brackets around a step triangle on a blue
-tile ("what is in memory, one step at a time"). It does not resemble EMU8086's icon.
+tile ("what is in memory, one step at a time").
 
 It is drawn with QPainter in `gui/logo.py`, like the toolbar icons (no image files in the
 package). Sizes below 28 px use bolder, wider proportions so the three shapes stay apart
@@ -762,7 +759,7 @@ are the two accent blues of the dark and light palettes and stay the same in eve
 ## D80. Master specification adopted; COM is the default model (2026-11-24)
 
 The owner replaced the earlier specification with a master specification whose first
-requirement is COAL-lab programs in the COM and EXE models (`org 100h` ... `ret`). The
+requirement is source compatibility in the COM and EXE models (`org 100h` ... `ret`). The
 audit (`docs/status-audit.md`) found those models missing. The owner confirmed that COM
 becomes the default program model; the flat 32-bit model with Irvine32 routines stays
 fully supported. Earlier decisions that differ from the master specification (D65 step
@@ -775,7 +772,7 @@ specification files with any prefix stay local.
 ## D81. COM and EXE programs run in 16-bit real mode (2026-11-24)
 
 The master specification (sections 6 and 7.4) runs every model on the CPU in 32-bit mode
-and makes lab instructions behave like the 8086 by adding prefixes (`0x67` on `loop` and
+and preserves 8086 instruction behavior by adding prefixes (`0x67` on `loop` and
 string instructions, `0x66` on `call` and `ret`). emu32 instead runs COM and EXE programs
 with Unicorn, Keystone and Capstone in **16-bit mode**, with every segment register 0. This
 is a 386 in real mode: every instruction already has its 8086 meaning (`loop` counts CX,
@@ -786,7 +783,7 @@ per-instruction rules. Measured with small programs before the change: a `[bp+4]
 parameter, `loop` with CX = 0 (65,536 iterations, upper half of ECX unchanged), `lodsb`,
 `imul eax, ecx` and `ret` to the `int 20h` at offset 0 all behaved as the 8086/386 manual
 says. Deviation from spec 6.4: segment registers do change addresses in real mode, but
-they are all 0 and `@data` is 0, so lab programs see flat 64 KB as the spec describes; a
+they are all 0 and `@data` is 0, so guest programs see flat 64 KB as the spec describes; a
 program that loads another segment value (for example `0B800h` for video memory) gets a
 "reads memory outside the program's memory" error.
 
@@ -809,7 +806,7 @@ the program reaches the `int 20h` at offset 0.
 Detection (spec 6): `#make_com#`/`#make_exe#` first, then `.model` (flat gives flat; tiny,
 small, compact, medium, large or huge give EXE), then `org` (COM). A 32-bit CPU directive
 (`.386`), `INCLUDE Irvine32.inc` or `.data`/`.code` sections without `.model` give flat,
-because that is how the Visual Studio course writes its programs; anything else is COM.
+for compatibility with MASM source; anything else is COM.
 Plain Intel/NASM syntax stays flat.
 
 Flat-only constructs: PROC parameters, LOCAL and INVOKE generate 32-bit stack frames; in
@@ -839,7 +836,7 @@ Supersedes D67.
 ## D84. The 100,000,000-instruction run limit stays (2026-11-24)
 
 The owner kept D65's default over the master specification's 1,000,000 (spec 4.1 rule 5):
-an ordinary student program with a delay loop runs about 50 million instructions. The
+an ordinary program with a delay loop runs about 50 million instructions. The
 limit stays configurable in Options, and Stop works at any time.
 
 ## D85. emu32 keeps its own drawn icons (2026-11-24)
@@ -880,7 +877,7 @@ it to the log too.
 
 Line feed: on a PC a line feed only moves down, and DOS programs print CR LF; a Windows
 console also returns to column 0. The screen follows the program model (COM/EXE: down
-only; flat: new line), so lab programs look as they would in DOS and Visual Studio
+only; flat: new line), so console output appears as it would in DOS and Visual Studio
 programs as in a console window.
 
 Step back: the screen saves itself at its first change in a single step, and the history

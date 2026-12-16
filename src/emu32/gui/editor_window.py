@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from emu32 import PRODUCT_NAME, __version__
+from emu32 import CREATOR_CREDIT, PRODUCT_NAME, __version__
 from emu32.assembler import AssemblyError, Program
 from emu32.cpu_mode import IRVINE32_MODEL, MODELS, NEW_FILE_MODES
 from emu32.gui import fade, settings, theme
@@ -456,7 +456,7 @@ class EditorWindow(QMainWindow):
         holder = QWidget()
         row = QHBoxLayout(holder)
         row.setContentsMargins(0, 0, 0, 0)
-        self.creator_label = QLabel("Created by UaK")
+        self.creator_label = QLabel(CREATOR_CREDIT)
         self.creator_label.setObjectName("muted")
         row.addWidget(self.creator_label)
         status_message = QLabel()

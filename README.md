@@ -2,14 +2,12 @@
 
 # emu32
 
-An offline desktop assembler, emulator, and debugger for **16-bit DOS** and **32-bit
-Irvine32 assembly** on Windows and Linux.
+Offline x86 assembly emulator and debugger (16/32-bit).
+Available for Windows and Linux.
 
 [Download for Windows or Linux](https://github.com/hani-k07/emu32/releases/latest)
 · [Build from source](#installation)
 · [Verification results](VERIFICATION.md)
-
-![emu32 debugger showing disassembly, registers, memory, flags, and simulated screen output](docs/images/emu32-debugger.png)
 
 ## Program modes
 
