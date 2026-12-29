@@ -71,8 +71,10 @@ class CodeEditor(QPlainTextEdit):
 
     # Layout and painting
 
-    def setFont(self, font) -> None:  # noqa: N802 - Qt override
-        super().setFont(font)
+    def setFont(self, font: QFont) -> None:  # noqa: N802 - Qt override
+        source_font = QFont(font)
+        source_font.setUnderline(False)
+        super().setFont(source_font)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * self.tab_size)
         if hasattr(self, "_gutter"):
             self._update_margin()

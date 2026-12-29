@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import cache
 
 from PySide6.QtGui import QColor, QFont, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle
 
 from emu32.gui.theme import contrast, dark, light, stylesheet
 from emu32.gui.theme.tokens import COLOR_TOKENS, UI_POINT_SIZE
@@ -15,6 +15,15 @@ CHOICES = (("dark", "Dark"), ("light", "Light"))  # contrast is projector mode, 
 
 DEFAULT_THEME = "light"
 _current = DEFAULT_THEME
+
+
+class _AppStyle(QProxyStyle):
+    """Paint shortcut labels without underlines while keeping their keyboard bindings."""
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None):  # noqa: N802
+        if hint == QStyle.StyleHint.SH_UnderlineShortcut:
+            return 0
+        return super().styleHint(hint, option, widget, returnData)
 
 
 def current_name() -> str:
@@ -41,7 +50,7 @@ def apply(name: str) -> None:
     _current = name if name in PALETTES else DEFAULT_THEME
     tokens = PALETTES[_current]
     app = QApplication.instance()
-    app.setStyle("Fusion")
+    app.setStyle(_AppStyle("Fusion"))
     palette = QPalette()
     roles = {
         QPalette.Window: "bg.panel",
@@ -66,6 +75,7 @@ def apply(name: str) -> None:
     app.setPalette(palette)
     font = QFont(app.font())
     font.setPointSize(UI_POINT_SIZE)
+    font.setUnderline(False)
     app.setFont(font)
     app.setStyleSheet(stylesheet.build(tokens))
 

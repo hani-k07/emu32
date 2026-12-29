@@ -46,7 +46,9 @@ FLAG_MEANINGS = {
 
 
 def fixed_font():
-    return QFontDatabase.systemFont(QFontDatabase.FixedFont)
+    font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+    font.setUnderline(False)
+    return font
 
 
 def value_texts(symbol, value: int) -> tuple[str, str]:

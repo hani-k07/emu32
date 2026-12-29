@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Historical entries below
 describe the behavior of their original releases.
 
+## 0.18.2 (2026-12-29)
+
+- Remove underlines from menu and control labels, source text, and console text.
+- Keep keyboard shortcuts available and clear underlining inherited from old font settings.
+
 ## 0.18.1 (2026-12-29)
 
 - Open files marked as COM source in 16-bit DOS mode and accept near procedures and DOS termination.

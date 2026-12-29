@@ -242,6 +242,7 @@ class OptionsDialog(QDialog):
         saved_font = settings.get_str("editor_font", "")
         if saved_font:
             self.editor_font.fromString(saved_font)
+        self.editor_font.setUnderline(False)
 
         content = QWidget()
         groups = QVBoxLayout(content)
@@ -393,6 +394,7 @@ class OptionsDialog(QDialog):
             self.editor_font, self, "Source code font", QFontDialog.MonospacedFonts
         )
         if chosen:
+            font.setUnderline(False)
             self.editor_font = font
             self.font_name.setText(font.family())
             self.font_size.setValue(font.pointSize())
