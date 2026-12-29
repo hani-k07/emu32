@@ -291,13 +291,18 @@ class Emulator:
         return frozenset(self._breakpoints)
 
     def add_breakpoint(self, address: int) -> None:
-        if address not in self._breakpoints:
-            self._breakpoints[address] = self._hook_breakpoint(address) if self.uc else None
+        if address in self._breakpoints:
+            return
+        self._breakpoints[address] = self._hook_breakpoint(address) if self.uc else None
+        if self.uc is not None:
+            # A previously translated block may not contain the new hook.
+            self.uc.ctl_remove_cache(address, address + 1)
 
     def remove_breakpoint(self, address: int) -> None:
         handle = self._breakpoints.pop(address, None)
         if handle is not None and self.uc is not None:
             self.uc.hook_del(handle)
+            self.uc.ctl_remove_cache(address, address + 1)
 
     def _hook_breakpoint(self, address: int) -> int:
         return self.uc.hook_add(

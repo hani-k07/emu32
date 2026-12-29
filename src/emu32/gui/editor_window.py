@@ -42,6 +42,7 @@ from emu32.gui.dialogs import (
     WelcomeDialog,
     check_local_path,
     read_source,
+    source_mode_key,
 )
 from emu32.gui.icons import icon
 from emu32.gui.tools import show_tool
@@ -330,7 +331,8 @@ class EditorWindow(QMainWindow):
         except OSError as error:
             QMessageBox.warning(self, PRODUCT_NAME, f"Cannot open {path}:\n{error}")
             return None
-        doc = self.add_document(text, path)
+        mode_key = settings.file_mode(path) or source_mode_key(text)
+        doc = self.add_document(text, path, mode_key=mode_key)
         if fell_back:
             self.statusBar().showMessage(
                 f"{path.name} was not UTF-8; it was read as Windows-1252 and will be saved as UTF-8"
@@ -559,10 +561,12 @@ class EditorWindow(QMainWindow):
             self.current().go_to_line(int(line), column=item.data(Qt.UserRole + 1))
 
     def emulate(self) -> None:
-        if self.compile() is not None:
-            self.open_emulator(self.current())
+        doc = self.current()
+        program = self.compile()
+        if doc is not None and program is not None:
+            self.open_emulator(doc, program)
 
-    def open_emulator(self, doc: Document) -> None:
+    def open_emulator(self, doc: Document, program: Program) -> None:
         """Load the tab's program into the emulator window, with the tab's breakpoints.
         Reload in the emulator window takes the tab's current text."""
         if self.emulator is None:
@@ -577,6 +581,7 @@ class EditorWindow(QMainWindow):
             doc.breakpoint_lines(),
             doc.display_name(),
             model=MODELS[doc.mode_key],
+            program=program,
         )
         if loaded:
             self.emulator.show()

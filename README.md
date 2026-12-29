@@ -1,57 +1,45 @@
-<img src="docs/images/logo.svg" width="64" height="64" alt="emu32 logo">
-
 # emu32
 
-Offline x86 assembly emulator and debugger (16/32-bit).
-Available for Windows and Linux.
+An offline x86 assembly editor, emulator, and debugger for Windows and Linux.
+Run 16-bit DOS and 32-bit Irvine32-style programs and inspect their state as they execute.
 
-[Download for Windows or Linux](https://github.com/hani-k07/emu32/releases/latest)
-· [Build from source](#installation)
-· [Verification results](VERIFICATION.md)
+[Download the latest release](https://github.com/hani-k07/emu32/releases/latest)
+
+- **Windows:** Extract the ZIP. Run `emu32-setup.exe` to install, or open `portable\emu32.exe`.
+- **Linux x86-64:** Extract the archive and run the `emu32` executable inside.
 
 ## Program modes
 
-**File > New** asks which mode to use each time. The toolbar switches the active tab's
-mode, and emu32 remembers that choice for saved files on the same machine.
+Choose a mode each time you create a file with **File > New**. Switch the active
+file’s mode from the toolbar. emu32 remembers your choice for saved files.
 
-| Mode | Source format | Runtime |
-| --- | --- | --- |
-| **32-bit Irvine32** | Opens a blank editor. Write instructions and declarations such as `BYTE`, `WORD`, and `DWORD` in the same file. The assembler places them in separate code and data regions. | Common Irvine32 routines are built in, including `WriteString`, `WriteInt`, `ReadInt`, `ReadString`, and `Crlf`. |
-| **16-bit DOS** | Starts with `org 100h` and supports inline data and 16-bit registers. | Simulated DOS and BIOS services. |
+| Mode | What to write |
+| --- | --- |
+| **16-bit DOS** | Start at `ORG 100h`. Use 16-bit registers, inline data, and supported DOS/BIOS interrupts. Finish with `RET`, `INT 20h`, or DOS function `INT 21h/4Ch`. |
+| **32-bit Irvine32** | Start in a blank editor. Write instructions and data declarations directly. Built-in routines such as `WriteString`, `ReadInt`, and `ReadString` need no `INCLUDE Irvine32.inc`, `.data`, or `.code`. Finish with `exit` or `ret`. |
 
-<img src="docs/images/emu32-mode-selection.png" alt="New File dialog offering 32-bit Irvine32 and 16-bit DOS">
+Existing Irvine32 source can still use explicit MASM directives. Built-in
+Irvine32 routines run in flat 32-bit programs. See [compatibility notes](docs/differences.md)
+for supported syntax and runtime limits.
 
-New Irvine32 files can omit `INCLUDE Irvine32.inc`, `.data`, `.code`, `.MODEL`, and
-`ORG`. Use `exit` or `ret` to finish execution. Existing 32-bit source with explicit
-MASM directives can still be opened in Irvine32 mode. In a 32-bit tab,
-`org 100h` selects the inline ORG layout. In either width, ORG programs use DOS
-and BIOS interrupts for I/O. Irvine32 routines require the flat 32-bit layout.
+## Run and debug
 
-## Editor and debugger
+1. **Compile** with **F5**. Select a diagnostic to jump to its source line.
+2. **Emulate** with **Ctrl+F5** to open the debugger. Click the source margin to set a breakpoint.
+3. **Run** with **F9**, **Step** with **F8**, or **Step Back** with **Shift+F8**.
+   Inspect registers, flags, memory, the stack, and disassembly as you go.
+4. Use **Screen**, **Output**, and **Input** for simulated console I/O.
 
-- **Compile** (F5) shows diagnostics in the Messages panel. Select a diagnostic to jump to its source location.
-- **Emulate** (Ctrl+F5) opens the debugger. Set breakpoints in the source margin and
-  inspect registers, flags, memory, stack, variables, and disassembly as the program runs.
-- **Run** (F9), **Single step** (F8), **Step over** (F10), **Run to cursor** (Ctrl+F8),
-  and **Step back** (Shift+F8) control execution.
-- **Screen**, **Output**, and **Input** provide a simulated console. Input queues can be
-  replayed after reset or reload, and trace records can be exported.
+![emu32 New File dialog with the Irvine32 and DOS mode choices](docs/images/emu32-mode-selection.png)
 
-## Installation
+## Build from source
 
-On **Windows**, extract the release ZIP. Run the installer or launch
-`portable\emu32.exe` directly. On **Linux x86-64**, extract the release archive and run
-the `emu32` executable inside.
+emu32 uses Python 3.11+, PySide6, Keystone, Unicorn, and Capstone.
+On Ubuntu 24.04, install `python3-venv`, `libegl1`, `libgl1`, `libxcb-cursor0`,
+`libxcb-icccm4`, `libxcb-keysyms1`, `libxcb-xkb1`, `libxkbcommon-x11-0`,
+`libfontconfig1`, and `libdbus-1-3` first.
 
-<details>
-<summary>Run from source</summary>
-
-Use Git and Python 3.11 or later. On Ubuntu 24.04, install the Qt runtime dependencies
-`libegl1`, `libgl1`, `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`,
-`libxcb-xkb1`, `libxkbcommon-x11-0`, `libfontconfig1`, and `libdbus-1-3`, along
-with `python3-venv`.
-
-```bash
+```sh
 git clone https://github.com/hani-k07/emu32.git
 cd emu32
 ```
@@ -66,18 +54,14 @@ python -m venv .venv
 
 **Linux**
 
-```bash
+```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 .venv/bin/python -m emu32
 ```
 
-</details>
-
 ## Project information
 
-[Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
-[Changelog](CHANGELOG.md)
+[Architecture](ARCHITECTURE.md) · [Verification](VERIFICATION.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-Created by **Kareemullah** and **Umar**. Licensed under
-[GNU GPL v2 or later](LICENSE).
+Created by **Kareemullah** and **Umar**. Licensed under [GNU GPL v2 or later](LICENSE).

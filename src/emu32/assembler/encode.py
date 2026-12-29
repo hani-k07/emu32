@@ -571,6 +571,8 @@ class _Assembler:
     def _proc(self, number: int, name: str, options: str) -> None:
         """`name PROC [attributes] [USES regs] [,] [param:type, ...]`"""
         words = options.split()
+        if self.mode.key == "org16" and words not in ([], ["near"]):
+            raise AsmError("16-bit ORG supports plain or NEAR procedures")
         while words and words[0].rstrip(",") in _PROC_ATTRIBUTES:
             words.pop(0)
         text = " ".join(words)
@@ -1126,9 +1128,10 @@ def assemble(
     if mode is IRVINE32_MODEL and lines and lines[0].text.startswith("org "):
         mode = ORG32_MODEL
     if mode.key in ("org16", "org32"):
-        if not lines or lines[0].text != "org 0x100":
+        origin = int(mode.key == "org16" and bool(lines) and lines[0].text == "#make_com#")
+        if len(lines) <= origin or lines[origin].text != "org 0x100":
             raise AssemblyError([AsmMessage(1, "start the program with ORG 100h")])
-        for line in lines[1:]:
+        for line in lines[origin + 1 :]:
             words = line.text.split()
             if words and (
                 words[0].startswith((".", "%", "#"))
@@ -1146,7 +1149,8 @@ def assemble(
                     "externdef",
                     "end",
                 }
-                or len(words) > 1
+                or mode.key == "org32"
+                and len(words) > 1
                 and words[1] in {"proc", "endp"}
             ):
                 raise AssemblyError(

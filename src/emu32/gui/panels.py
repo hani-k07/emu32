@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontDatabase, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFontDatabase, QFontMetrics, QPainter, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -469,6 +469,7 @@ class ScreenPanel(QWidget):
         scroll = QScrollArea()
         scroll.setWidget(self.view)
         scroll.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self._output_text = ""
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setFont(fixed_font())
@@ -529,13 +530,23 @@ class ScreenPanel(QWidget):
             self.status.setText("Input queued")
 
     def set_text(self, text: str) -> None:
-        if self.output.toPlainText() != text:
+        if self._output_text == text:
+            return
+        scroll = self.output.verticalScrollBar()
+        follow = scroll.value() == scroll.maximum() and not self.output.textCursor().hasSelection()
+        if text.startswith(self._output_text):
+            cursor = QTextCursor(self.output.document())
+            cursor.movePosition(QTextCursor.End)
+            cursor.insertText(text[len(self._output_text) :])
+        else:
             self.output.setPlainText(text)
-            self.output.moveCursor(self.output.textCursor().MoveOperation.End)
+        self._output_text = text
+        if follow:
+            scroll.setValue(scroll.maximum())
 
     def show_screen(self, screen) -> None:
         """Redraw the grid if the program's screen changed."""
-        snapshot = screen.live_state()
+        snapshot = screen.live_state(self.view.version)
         if snapshot is not None:
             self.view.show_state(*snapshot)
 

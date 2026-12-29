@@ -39,10 +39,12 @@ class TextScreen:
         with self._lock:
             return self._state()
 
-    def live_state(self) -> tuple[int, tuple] | None:
+    def live_state(self, last_version: int | None = None) -> tuple[int, tuple] | None:
         if not self._lock.acquire(blocking=False):
             return None
         try:
+            if self.version == last_version:
+                return None
             return self.version, self._state()
         finally:
             self._lock.release()

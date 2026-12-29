@@ -12,7 +12,7 @@ def attach(emu: Emulator, console: Console) -> dict[str, int]:
 
     Returns the library routine addresses to pass to the assembler as externals.
     """
-    if emu.mode.key in ("org16", "org32"):
+    if emu.mode.key == "org32":
         emu.interrupt_handlers[0x20] = lambda e: e.fail(
             "use RET to end the program", e.register(e.mode.instruction_pointer) - 2
         )

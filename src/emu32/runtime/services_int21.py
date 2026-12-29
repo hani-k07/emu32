@@ -57,7 +57,7 @@ def handle_int21(emu: Emulator, console: Console) -> None:
             emu.set_register("DH", now.second)
             emu.set_register("DL", now.microsecond // 10_000)
         elif function == 0x4C:
-            if emu.mode.key in ("org16", "org32"):
+            if emu.mode.key == "org32":
                 emu.fail("use RET to end the program", here)
             else:
                 emu.exit_program(emu.register("AL"))

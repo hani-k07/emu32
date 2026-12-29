@@ -14,7 +14,7 @@ Register use:
     Crlf         new line
     ReadInt      reads a line into EAX; OF=1 and EAX=0 if it is not a 32-bit integer
     ReadChar     reads one character into AL, without echo; Enter gives 0Dh
-    ReadString   EDX = buffer, ECX = buffer size; stores at most ECX-1 characters and a 0;
+    ReadString   EDX = buffer, ECX = max characters; buffer needs ECX+1 bytes;
                  EAX = number of characters stored
     DumpRegs     prints the registers and flags as the caller sees them
     WriteFloat   ST(0) in scientific notation, +1.2345000E+001; ST(0) stays on the stack
@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import datetime
 import random
+import re
 import struct
 import time
 from collections.abc import Callable
@@ -89,13 +90,17 @@ def _set_overflow(emu: Emulator, value: bool) -> None:
 def _read_int(emu: Emulator, con: Console) -> None:
     line = con.read_line()
     con.write(line + "\n")
-    try:
-        value = int(line.strip(), 10)
-        valid = -(1 << 31) <= value < (1 << 31)
-    except ValueError:
-        valid = False
+    match = re.match(r"[ \t]*([+-]?)([0-9]+)", line)
+    sign, digits = match.groups() if match else ("", "")
+    significant = digits.lstrip("0")
+    value = int(significant or "0") if len(significant) <= 10 else 1 << 32
+    if sign == "-":
+        value = -value
+    valid = bool(digits) and -(1 << 31) <= value < (1 << 31)
     emu.set_register("EAX", value if valid else 0)
-    _set_overflow(emu, not valid)
+    _set_flags(emu, OF=not valid, SF=valid and value < 0)
+    if not valid:
+        con.write("Invalid signed 32-bit integer\n")
 
 
 def _read_char(emu: Emulator, con: Console) -> None:
@@ -106,8 +111,7 @@ def _read_char(emu: Emulator, con: Console) -> None:
 def _read_string(emu: Emulator, con: Console) -> None:
     line = con.read_line()
     con.write(line + "\n")
-    room = max(emu.register("ECX") - 1, 0)
-    text = line.encode(ENCODING, "replace")[:room]
+    text = line.encode(ENCODING, "replace")[: emu.register("ECX")]
     buffer = emu.register("EDX")
     try:
         emu.write_guest_memory(buffer, text + b"\x00")

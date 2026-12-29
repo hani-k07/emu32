@@ -577,6 +577,15 @@ def read_source(path: str | Path) -> tuple[str, bool]:
 _INTEL_HINT = re.compile(r"^\s*section\s+\.", re.MULTILINE | re.IGNORECASE)
 
 
+def source_mode_key(text: str) -> str:
+    """Use the DOS mode for files with an explicit EMU8086 COM marker."""
+    for line in text.splitlines():
+        directive = line.partition(";")[0].strip().casefold()
+        if directive:
+            return "org16" if directive == "#make_com#" else "irvine32"
+    return "irvine32"
+
+
 def looks_like_intel(text: str) -> bool:
     """Guess Intel/NASM syntax from a `section .text` style line."""
     return bool(_INTEL_HINT.search(text))

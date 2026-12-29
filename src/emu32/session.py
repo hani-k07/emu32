@@ -129,8 +129,12 @@ class Session:
             externals=routine_addresses,
         )
 
-    def load(self, source: str, intel_syntax: bool = False) -> Program:
-        program = self.compile(source, intel_syntax)
+    def load(
+        self, source: str, intel_syntax: bool = False, *, program: Program | None = None
+    ) -> Program:
+        """Load source, reusing an assembled Program for this source when supplied."""
+        if program is None:
+            program = self.compile(source, intel_syntax)
         self.source, self.intel_syntax = source, intel_syntax
         self._start(program)
         return program

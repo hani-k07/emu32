@@ -3,6 +3,13 @@
 Versions follow [semantic versioning](https://semver.org). Historical entries below
 describe the behavior of their original releases.
 
+## 0.18.1 (2026-12-29)
+
+- Open files marked as COM source in 16-bit DOS mode and accept near procedures and DOS termination.
+- Respect Irvine32 input buffer limits and signed integer bounds.
+- Assemble once when opening the debugger and append new console output incrementally.
+- Fix breakpoints added after stepping through 16-bit code.
+
 ## 0.18.0 (2026-12-17)
 
 - Align the project identity across the About dialog and distribution metadata.

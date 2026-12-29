@@ -32,13 +32,14 @@ from PySide6.QtWidgets import (
 )
 
 from emu32 import PRODUCT_NAME
-from emu32.assembler import AssemblyError
+from emu32.assembler import AssemblyError, Program
+from emu32.cpu_mode import MODELS
 from emu32.emulator import StopReason
 from emu32.emulator.core import FPU_STATUS
 from emu32.emulator.flags import FLAG_BITS
 from emu32.gui import settings, theme
 from emu32.gui.cpu_view import CpuStructureWindow
-from emu32.gui.dialogs import AboutDialog, read_source
+from emu32.gui.dialogs import AboutDialog, read_source, source_mode_key
 from emu32.gui.errors import report_exception
 from emu32.gui.icons import icon
 from emu32.gui.models import DisassemblyModel, MemoryModel
@@ -395,17 +396,23 @@ class EmulatorWindow(QMainWindow):
     # Loading
 
     def load_source(
-        self, source: str, intel: bool = False, breakpoints=(), title: str = "", model=None
+        self,
+        source: str,
+        intel: bool = False,
+        breakpoints=(),
+        title: str = "",
+        model=None,
+        *,
+        program: Program | None = None,
     ) -> bool:
-        """Assemble and load. Returns False (after showing the errors) if it does not
-        assemble. `model` overrides the program model found in the source."""
+        """Load preassembled source or assemble it, showing any errors."""
         if self.runner.busy:
             return False
         self.session.model_override = model
         for line in self.session.breakpoint_lines:
             self.session.toggle_breakpoint(line)
         try:
-            self.session.load(source, intel)
+            self.session.load(source, intel, program=program)
         except AssemblyError as error:
             self._show_assembly_errors(error)
             return False
@@ -453,9 +460,7 @@ class EmulatorWindow(QMainWindow):
             return False
         self.file_path = path
         self.source_provider = None
-        from emu32.cpu_mode import MODELS
-
-        model = MODELS[settings.file_mode(path) or "irvine32"]
+        model = MODELS[settings.file_mode(path) or source_mode_key(text)]
         return self.load_source(text, False, title=self.file_path.name, model=model)
 
     def reload(self) -> None:
